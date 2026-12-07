@@ -1,0 +1,16 @@
+[project]
+name = "ai-code-review-assistant"
+version = "0.1.0"
+description = "Add your description here"
+authors = [
+    { name = "Dylan Perrenoud", email = "bzika2002@gmail.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+[project.scripts]
+ai-code-review-assistant = "ai_code_review_assistant:main"
+
+[build-system]
+requires = ["uv_build>=0.12.10,<0.13.0"]
+build-backend = "uv_build"
