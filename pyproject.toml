@@ -6,7 +6,15 @@ authors = [
     { name = "Dylan Perrenoud", email = "bzika2002@gmail.com" }
 ]
 requires-python = ">=3.14"
-dependencies = []
+dependencies = [
+    "accelerate>=1.16.0",
+    "bitsandbytes>=0.50.2",
+    "datasets>=5.2.0",
+    "modal>=1.7.0",
+    "peft>=0.22.0",
+    "torch>=2.15.0",
+    "transformers>=5.27.0",
+]
 
 [project.scripts]
 ai-code-review-assistant = "ai_code_review_assistant:main"
