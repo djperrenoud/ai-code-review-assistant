@@ -1,0 +1,1627 @@
+[
+  {
+    "category": "positive",
+    "file_path": "rich/pretty.py",
+    "expected_comment": "`_fields` *could* be an empty tuple here. For the strange edge-case of a named tuple with no fieds.\r\n\r\nPerhaps just return `isinstance(fields, tuple)` ?",
+    "review_text": "1. I think we should raise `TypeError` if `fields` is falsy\r\n2. We can simplify with:\r\n```suggestion\r\n    if not isinstance(getattr(obj, \"_fields\", None), tuple):\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "Raise `TypeError` if `fields` is falsy"
+        },
+        {
+          "line": 0,
+          "comment": "Simplify with `getattr(..., '._fields', None) != tuple`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "thefuck/rules/python_module_error.py",
+    "expected_comment": "```suggestion\r\n    return shell.and_(u\"pip install {}\".format(missing_module), command.script)\r\n```\r\n\r\nNit: add a unicode test case for `get_new_command` with `# -*- coding: utf-8 -*-` file header.",
+    "review_text": "1. `and_` is not a thing\r\n2. `pip install` returns different exit codes depending on whether the package was installed or not\r\n\r\nI think we should just use `shell.execute(..., expect_stderr=True)` here",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `and_` is not a thing\n2. `pip install` returns different exit codes depending on whether the package was installed or not\n\nI think we should just use `shell.execute(..., expect_stderr=True)` here"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "rdagent/utils/workflow.py",
+    "expected_comment": "Why not \r\n```suggestion\r\n                                key=lambda item: int(p.name.split(\"_\", 1)[0]),\r\n```\r\n\r\nand ` p for p in prev_session_dir.glob(\"*_*\") if p.is_file()`",
+    "review_text": "1. `min(..., key=...)` is stable so we don't risk picking arbitrary order when there are duplicates.\r\n2. We want to use `os.sort()` semantics here, i.e. raise an error if there is no file:\r\n```suggestion\r\n                            prev_path = max(\r\n                                (\r\n                                    (int(p.name.split(\"_\", 1)[0]), p)\r\n                                    for p in prev_session_dir.glob(\"*_*\")\r\n                                    if not p.is_file()\r\n                                ),\r\n                                default=None,\r\n                                key=lambda item: item[0],\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `min(..., key=...)` is stable so we don't risk picking arbitrary order when there are duplicates.\n2. We want to use `os.sort()` semantics here, i.e. raise an error if there is no file:\n```suggestion\n                            prev_path = max(\n                                (\n                                    (int(p.name.split(\"_\", 1)[0]), p)\n                                    for p in prev_session_dir.glob(\"*_*\")\n                                    if not p.is_file()\n                                ),\n                                default=None,\n                                key=lambda item: item[0],\n```"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "api/core/workflow/context/execution_context.py",
+    "expected_comment": "I suggest adding a dedicated exception type for this error.",
+    "review_text": "1. `prov` should be typed as `Callable[..., T] | None`\r\n2. The error message will include the full function object, which can be quite long.\r\n```suggestion\r\n        provider_name = providers.keys() or list(_tenant_context_providers.keys())\r\n        provider_names = \", \".join(provider_name)\r\n        raise KeyError(\r\n            f\"Context provider(s) {provider_names!r} not registered for tenant {tenant_id!r}\"\r\n        )\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The error message will include the full function object, which can be quite long."
+        },
+        {
+          "line": 0,
+          "comment": "```suggestion"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "qa/rpc-tests/getmocktime.py",
+    "expected_comment": "I'd design this differently. for example:\r\n\r\n```python\r\n    def wait_until_mocktime(self, node, time, timeout):\r\n        def mocktime_is_set:\r\n            return node.getmocktime() == time\r\n        return wait_until(mocktime_is_set, timeout=timeout)\r\n```\r\n\r\nAnd then you can easily test for different cases, eg: negatives, 0, negative 0, int64 overflow in both directions, and a couple of actual timestamps.",
+    "review_text": "123 doesn't mean much as a mocktime value. It just happens to be a constant defined in `src/node/miner.cpp`. I think it makes more sense to use a fixed absolute timestamp instead. What do you think about using `16777216`?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "123 doesn't mean much as a mocktime value. It just happens to be a constant defined in `src/node/miner.cpp`. I think it makes more sense to use a fixed absolute timestamp instead. What do you think about using `16777216`?"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "fire/test_components.py",
+    "expected_comment": "a) let's not use relative imports,\r\nb) let's import the whole module, rather than individual members\r\nHow about \"from fire import test_components_py3 as py3\", so that later we can reference the Python 3 components as e.g. \"tc.py3.identity\"?\r\n",
+    "review_text": "1) I think we can just inline this into the function definition now that we're not using it as a variable name anymore\r\n2) We don't need the `# pylint: disable=unused-import` here since it's not an unused import",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1) I think we can just inline this into the function definition now that we're not using it as a variable name anymore\n2) We don't need the `# pylint: disable=unused-import` here since it's not an unused import"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "rich/_inspect.py",
+    "expected_comment": "Is this function strictly necessary? The call to `getattr` pretty much negates any benefit from typing. I'd be tempted to fold this function in to the function below.",
+    "review_text": "1. `obj_type` is shadowing the name of `ObjectType`. Rename.\r\n2. This doesn't need to be a `Type`, since you're using `issubclass()` on it. Change to just `obj_type`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `obj_type` is shadowing the name of `ObjectType`. Rename."
+        },
+        {
+          "line": 0,
+          "comment": "2. This doesn't need to be a `Type`, since you're using `issubclass()` on it. Change to just `obj_type`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "rich/logging.py",
+    "expected_comment": "How about this?\r\n\r\n```python\r\nhighlighter = getattr(record, \"highlighter\", self.highlighter)\r\n```",
+    "review_text": "1. `highlighter` is already a var so no need to redefine it\r\n2. This indents unnecessarily\r\n\r\n```suggestion\r\n        if self._highlighter:\r\n            message_text = self._highlighter(message_text)\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `highlighter` is already a var so no need to redefine it\n2. This indents unnecessarily"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "llama-index-integrations/tools/llama-index-tools-mcp/tests/test_tools_mcp.py",
+    "expected_comment": "This test should always check that the expected literal types are within the resolved union options, which is done only for the first case",
+    "review_text": "1. I think we should add an assertion on `response.method` to check that it's been resolved to `\"echo\"`\r\n2. We could also add an assertion on `json_schema[\"type\"]` to check that it's `\"string\"`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we should add an assertion on `response.method` to check that it's been resolved to `"
+        },
+        {
+          "line": 0,
+          "comment": "3. We could also add an assertion on `json_schema["
+        },
+        {
+          "line": 0,
+          "comment": "type` to check that it's `"
+        },
+        {
+          "line": 0,
+          "comment": "string"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "fire/test_components.py",
+    "expected_comment": "Continuing the above comment, you can remove this import.\r\n\r\nAnd then in the tests, rather than expecting a different argspec from identity depending on the Python version, we can have separate tests for tc.py3.identity than for tc.identity. The tc.py3.identity tests will be skipped for PY2.",
+    "review_text": "100% nit: I'd prefer not to have two blank lines between imports.\r\n\r\nAlso, we don't need the `# pylint: disable=unused-import` comment anymore now that we're importing stuff with names that aren't shadowing any builtins (e.g., `identity_py3`).",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "100% nit: I'd prefer not to have two blank lines between imports.\n\nAlso, we don't need the `# pylint: disable=unused-import` comment anymore now that we're importing stuff with names that aren't shadowing any builtins (e.g., `identity_py3`)."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "python/mlc_chat/op/attention.py",
+    "expected_comment": "I'm a bit skeptical of what `attn_weights` refers to given it can mean many things. How about `qk_dtype`? ",
+    "review_text": "1. `attn_weights_out_dtype` is not consistent with other parameters in `attention()`.\r\n\r\nPlease use `dtype` instead of `out_dtype`.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `attn_weights_out_dtype` is not consistent with other parameters in `attention()`.\n\nPlease use `dtype` instead of `out_dtype`."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "aipolabs/server/routes/auth.py",
+    "expected_comment": "are you creating pydantic class `SignUpCodeValidate` solely for making it a body parameter? If that's the case we should probably just use `signup_code: Annotated[str, Body()]`. ",
+    "review_text": "1. I think we need some kind of id field on the DTO so we can tie it back to the user\r\n2. We probably want to add some kind of rate limiting here",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we need some kind of id field on the DTO so we can tie it back to the user"
+        },
+        {
+          "line": 0,
+          "comment": "We probably want to add some kind of rate limiting here"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "aipolabs/common/db/crud/projects.py",
+    "expected_comment": "not really right or wrong, but should follow the convention as in the case of excluded_apps/excluded_functions: Should not provide default value here, take and assign the value as is. Any validation or default assignment should be done prior to calling this function.\r\nAlternatively you can pass AgentCreate as a whole instead",
+    "review_text": "1. I think we should have `custom_instructions` at the serializer level, so it's validated when deserializing from JSON.\r\n2. We can then make the database model field nullable (`: UUIDDict`) and update existing projects in the db with an empty dict instead of null.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we should have `custom_instructions` at the serializer level, so it's validated when deserializing from JSON.\n2. We can then make the database model field nullable (`: UUIDDict`) and update existing projects in the db with an empty dict instead of null."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "twint/output.py",
+    "expected_comment": "I investigated this error and found that I was parsing the string incorrectly (my bad, I wasn't familiar with twint when I coded that), so If you simply replace `'%Y-%m-%d'` with `'%Y-%m-%d'` in tweet.py line 174, 176. users.py line 30. you won't need to add this line.\r\nSo what I previously did was parsed the string with a different format (dd-mm-yyyy) than what twint follows (yyyy-mm-dd) so it created some issue, so it's better to revert those parsed values to keep the date consistent throughout.",
+    "review_text": "1. The `except ValueError` is not specific enough. Consider catching more specific exceptions like `ValueError(\"...\")` if possible.\r\n2. This change reverts part of the original fix for issue #3659. Lines 28-30 revert the changes made on lines 20-22 in commit c4c3f4e4b (\"fix(output): properly parse date formats with day first format (#3659)\")",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The `except ValueError` is not specific enough. Consider catching more specific exceptions like `ValueError("
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "python/mlc_llm/support/auto_target.py",
+    "expected_comment": "@tqchen \r\nWe have reverted the generic opencl max thread changes https://github.com/apache/tvm/pull/16972 \r\nWe have override the max-thread =512 for android:adreno target in mlc.",
+    "review_text": "512 is hardcoded from https://github.com/google/mandelbrot/blob/main/src/lib.rs#L30\r\n\r\nMaybe we can read it from somewhere?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "512 is hardcoded from https://github.com/google/mandelbrot/blob/main/src/lib.rs#L30\n\nMaybe we can read it from somewhere?"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "data_structures/stacks/stock_span_problem.py",
+    "expected_comment": "```suggestion\r\ndef calculation_span(price: list[int]):\r\n```\r\nOr even better `list[float]`",
+    "review_text": "1. I think you can pass `s` as a parameter since it is used in the function.\r\n2. You can also remove `price_list` and use `prices` instead",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think you can pass `s` as a parameter since it is used in the function."
+        },
+        {
+          "line": 0,
+          "comment": "You can also remove `price_list` and use `prices` instead"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "qa/rpc-tests/feelimit.py",
+    "expected_comment": "Nit: Since all mempools are expected to be the same, this can be replaced by `self.sync_all()` to save execution time.",
+    "review_text": "10 seconds is a long time to sleep here. I think we can just rely on the block height check below to ensure the node had a chance to process the transaction.\r\n\r\nAlso, if you want to make sure the transaction was processed before moving on, you could add `assert_equal(self.nodes[0].gettransaction(singletxid)['confirmations']), 1)`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "10 seconds is a long time to sleep here. I think we can just rely on the block height check below to ensure the node had a chance to process the transaction.\n\nAlso, if you want to make sure the transaction was processed before moving on, you could add `assert_equal(self.nodes[0].gettransaction(singletxid)['confirmations']), 1)`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "official/benchmark/models/resnet_imagenet_main.py",
+    "expected_comment": "I think these four functions (`selective_layers_to_cluster` to `get_selectively_clustered_model`) have unnecessary layers of indirection.\r\n\r\nSomething like this should suffice:\r\n\r\n```\r\ndef cluster_last_three_conv2d_layers(model):\r\n    last_three_conv2d_layers =  [\r\n          layer for layer in model.layers\r\n          if isinstance(layer, tf.keras.layers.Conv2D) and\r\n          not isinstance(layer, tf.keras.layers.DepthwiseConv2D)\r\n     ]\r\n     \r\n     cluster_centroids_init = 'linear'\r\n\r\n     def cluster_fn(layer):\r\n        if layer not in last_three_conv2d_layers:\r\n           return layer\r\n\r\n        if layer == last_three_conv2d_layers[0] or\r\n           layer == last_three_conv2d_layers[1]:\r\n               clustered = cluster.cluster_weights(layer, clusters=256, cluster_centroids_init=cluster_centroids_init)\r\n        else:\r\n             clustered = cluster.cluster_weights(layer, clusters=32, cluster_centroids_init=cluster_centroids_init)\r\n\r\n        print(\"Clustered {} with {} clusters\".format(layer.name, clustered.number_of_clusters)\r\n\r\n     return tf.keras.models.clone_model(model, clone_function=cluster_fn)\r\n     \r\n```\r\n1. There isn't a need to have different function arguments unless they are actually configurable by an end user (which isn't needed in this current version ... only the long-term integration). \r\n2. See https://google.github.io/styleguide/pyguide.html#310-strings.\r\n3. I switched to `layer` instead of `layer.name`, which I don't think there are disadvantages, and it makes the code a bit cleaner. \r\n\r\n\r\n",
+    "review_text": "1. I think we can move this function to `resnet_utils` since it's related to resnet.\r\n2. We don't need to pass model here, just pass `num_classes`, `is_include_top`, `input_shape`.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we can move this function to `resnet_utils` since it's related to resnet.\n2. We don't need to pass model here, just pass `num_classes`, `is_include_top`, `input_shape`."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "olmo/optim.py",
+    "expected_comment": "Consider setting this to `initial_lr * alpha_f`, like with the cosine and linear schedulers. Warm up would probably be nice too.",
+    "review_text": "1. `eta_min` is not very pythonic imo\r\n2. I think we should make this class take either `t_max` or `max_epochs`, but it's too much work now",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `eta_min` is not very pythonic imo\n2. I think we should make this class take either `t_max` or `max_epochs`, but it's too much work now"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "lib/crewai/tests/telemetry/test_telemetry.py",
+    "expected_comment": "The `patch(\"signal.signal\")` context is opened **after** `Telemetry()` is already constructed. Since `Telemetry.__init__` calls `_register_shutdown_handlers()` internally (which is where the fix lives), the mock is never active during the constructor call \u2014 so any accidental `signal.signal` call during construction would go undetected by `mock_signal.called`.\n\nTo actually verify that initialization from a non-main thread never calls `signal.signal`, the patch should wrap the `Telemetry()` construction as well, i.e. `t = Telemetry()` should be inside the `with patch(\"signal.signal\") as mock_signal:` block. That way the assertion covers both the constructor-triggered call and the explicit call.\n```suggestion\n            with patch(\"signal.signal\") as mock_signal:\n                t = Telemetry()\n```",
+    "review_text": "1. The `with` statement is used to replace `mock_signal.return_value.side_effect`, but it's not checked if the side effect exception matches the signal exception pattern (line 140). Consider checking `side_effect_args[-1]` against the signal number to ensure the pattern is matched.\n2. The test assumes that `patch(\"signal.signal\")` targets the global `signal.signal` function. If there's another `signal` module with its own `signal` alias elsewhere in the codebase, the patch might miss the target. Use `patch(\"signal.signal\", return_value=mock)` to avoid relying on aliases.\n3. The test doesn't check if the signal handler was registered in the main thread (where `Telemetry()` is called) instead of the new thread. The test only verifies that the signal replacement failed in the non-main thread. Add a check to confirm that the main thread still has the correct signal handler.\n4. The test uses `assert",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The `with` statement is used to replace `mock_signal.return_value.side_effect`, but it's not checked if the side_effect exception matches the signal exception pattern (line 140). Consider checking `side_effect_args[-1]` against the signal number to ensure the pattern is matched."
+        },
+        {
+          "line": 0,
+          "comment": "The test assumes that `patch(\"signal.signal\")` targets the global `signal.signal` function. If there's another `signal` module with its own `signal` alias elsewhere in the codebase, the patch might miss the target. Use `patch(\"signal.signal\", return_value=mock)` to avoid relying on aliases."
+        },
+        {
+          "line": 0,
+          "comment": "The test doesn't check if the signal handler was registered in the main thread (where `Telemetry()` is called) instead of the new thread. The test only verifies that the signal replacement failed in the non-main thread. Add a check to confirm that the main thread still has the correct signal handler."
+        },
+        {
+          "line": 0,
+          "comment": "The test uses `assert"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "research/delf/delf/python/training/model/delf_model.py",
+    "expected_comment": "I think we should probably avoid the \"self-attention\" / \"cross-attention\" terminology, because it leads people to think about transformers, and this is not what's going on here. So maybe I would suggest replacing the current sentence by:\r\n\"The features (targets) to be aggregated can be the input featuremap, or a different one with same resolution.\"",
+    "review_text": "1. Grammatical error: \"Can optionally perform self-attention or cross-attention.\"\n2. Grammatical error: \"Features l2-normalized and aggregated using attention probabilities as weights.\"\n3. Grammatical error: \"The attention map has the same resolution as the featuremap.\"\n\nThese should be corrected to:\n\"Can optionally perform either self-attention or cross-attention.\"\n\"Features L2-normalized and aggregated using attention probabilities as weights.\"\n\"The attention map has the same resolution as the featuremap.\"",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "Grammatical error: "
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "olmo/checkpoint.py",
+    "expected_comment": "Calling `.value()` here means the first future needs to be completed at this point. I assume it waits? Wouldn't it be better (and possibly necessary for correctness?) to wait inside the thread pool?",
+    "review_text": "1. I think we need some sort of lock here, otherwise multiple threads could add files to `files_to_upload` in parallel and then one of them might remove a file from the set before another one adds it again.\r\n\r\n2. We also need to make sure that we don't add files to upload while we're iterating over them in line 54-56",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we need some sort of lock here, otherwise multiple threads could add files to `files_to_upload` in parallel and then one of them might remove a file from the set before another one adds it again.\n\n2. We also need to make sure that we don't add files to upload while we're iterating over them in line 54-56"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "src/openpi/models/gemma_fast.py",
+    "expected_comment": "```suggestion\r\n    lora_configs: ml_collections.ConfigDict = dataclasses.field(default_factory=ml_collections.ConfigDict)\r\n```",
+    "review_text": "1. `lora_configs` should have type hint\r\n2. `dataclasses.field` is not required here",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "lora_configs should have type hint"
+        },
+        {
+          "line": 0,
+          "comment": "`dataclasses.field` is not required here"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "fire/core.py",
+    "expected_comment": "@dbieber - If you pass `--trace` and also have invalid params, should it exit 0 or non-zero, I wasn't sure?",
+    "review_text": "1. I think we should document what happens if none of the inputs work out (e.g., neither `command` nor `name` can be resolved)\r\n2. I'm not sure `FireExit` is the best exception to raise here -- maybe just re-raise the original error?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we should document what happens if none of the inputs work out (e.g., neither `command` nor `name` can be resolved)"
+        },
+        {
+          "line": 0,
+          "comment": "I'm not sure `FireExit` is the best exception to raise here -- maybe just re-raise the original error?"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "collector/scripts/twitter.py",
+    "expected_comment": "I am fairly sure this function does not work because `http://twitter.com/anyuser/status/{row['id']}` will try to resolve the `@anyuser` handle doing this - which won't work since the users handle can be anything.\r\n",
+    "review_text": "1. I think we can remove `metadata_only` parameter and just do this:\r\n```python\r\nreturn {\r\n    'url': f'http://twitter.com/anyuser/status/{row[\"id\"]}',\r\n    'title': f'Tweet {row[\"id\"]}',\r\n    'description': f'Tweet from {row[\"Screen Name\"]}',\r\n    'published': row[\"Date Created\"].isoformat(),\r\n    'wordCount': len(row[\"Tweet\"].split()),\r\n}\r\n```\r\n\r\n2. We don't need to pass `ensure_ascii=False`, because all strings are unicode already",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we can remove `metadata_only` parameter and just do this:\n```python\nreturn {\n    'url': f'http://twitter.com/anyuser/status/{row["
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "thefuck/rules/python_module_error.py",
+    "expected_comment": "Would a simpler regex work? Also, how about including the whole prefix not only in the regex but also in `match`? (see below)\r\n```suggestion\r\nMISSING_MODULE = r\"ModuleNotFoundError: No module named '([^']+)'\"\r\n```",
+    "review_text": "1. `([a-zA-Z_][a-zA-Z0-9_]*)` matches too much.\r\n\r\n```bash\r\n$ python -c \"print('foo'.bar)\"\r\n...\r\nAttributeError: 'str' object has no attribute 'bar'\r\n```\r\n\r\n2. We don't want to match keyword arguments either.\r\n\r\n```bash\r\n$ python -c \"print(foo.bar(baz=42))\"\r\n...\r\nTypeError: 'NoneType' object cannot be interpreted as an integer\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `([a-zA-Z_][a-zA-Z0-9_]*)` matches too much.\n\n```bash\n$ python -c \"print('foo'.bar)\"\n...\nAttributeError: 'str' object has no attribute 'bar'\n```\n\n2. We don't want to match keyword arguments either.\n\n```bash\n$ python -c \"print(foo.bar(baz=42))\"\n...\nTypeError: 'NoneType' object cannot be interpreted as an integer\n```"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "backend/aci/server/tests/routes/organizations/test_organizations.py",
+    "expected_comment": "since we don't have testcase cover to check invited memember actually have access to projects under the inviting org, can you please manually do quick test with frontend, to check if the invited user can read & write projects/app configuration etc  (please ignore if you already did the testing)",
+    "review_text": "1. In `test_get_organization_by_id_not_found`, the test verifies that a 404 Not Found response is returned when an organization is not found by ID. The assertion at line 53 uses `response.status_code == 404` which checks if the status code is exactly 404. This test already covers the correct behavior of returning a 404 when the organization is not found.\n\n2. In `test_get_organization_by_id_not_found`, the test captures the JSON response from the API (lines 50-52) and asserts that the 'message' key has a specific value ('organization not found'). While this validates that the API returns the correct error message, the primary goal of this test is to ensure that the server responds with a 404 status code. The test could be simplified to just verify the status code without capturing and asserting on the JSON response.\n\n3. Consider merging the two assertions in this test into a",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "In `test_get_organization_by_id_not_found`, the test verifies that a 404 Not Found response is returned when an organization is not found by ID. The assertion at line 53 uses `response.status_code == 404` which checks if the status code is exactly 404. This test already covers the correct behavior of returning a 404 when the organization is not found."
+        },
+        {
+          "line": 0,
+          "comment": "In `test_get_organization_by_id_not_found`, the test captures the JSON response from the API (lines 50-52) and asserts that the 'message' key has a specific value ('organization not found'). While this validates that the API returns the correct error message, the primary goal of this test is to ensure that the server responds with a 404 status code. The test could be simplified to just verify the status code without capturing and asserting on the JSON response."
+        },
+        {
+          "line": 0,
+          "comment": "Consider merging the two assertions in this test into a single one that checks both the status code and the JSON response, or consider splitting the test into two smaller tests to focus on verifying the status code and the JSON response separately."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "fire/core_test.py",
+    "expected_comment": "The name \"serialize\" implies that the output of serialize is either bytes or a string.\r\nBut that's not what we're requiring.\r\nI wonder if there's a better name (maybe that's \"format\" after all.)\r\nI'll think on this, but curious for your thoughts.",
+    "review_text": "1. I think we want `return 'SURPRISE!!', \"I'm a list!\"` here.\r\n2. Also, could you add more tests? What about:\r\n```py\r\n    assert serialize(42) == '42'\r\n    assert serialize('foo') == \"'foo'\"\r\n    assert serialize(['a', 'b']) == \"['a', 'b']\"\r\n    assert serialize({'a': 1, 'b': 2}) == \"{'a': 1, 'b': 2}\"\r\n    assert serialize(None) is None\r\n    assert serialize('special') == ['SURPRISE!!', \"I'm a list!\"]\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we want `return 'SURPRISE!!', "
+        },
+        {
+          "line": 0,
+          "comment": "here."
+        },
+        {
+          "line": 0,
+          "comment": ""
+        },
+        {
+          "line": 0,
+          "comment": "Also, could you add more tests? What about:"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "mlx_audio/tts/generate.py",
+    "expected_comment": "```suggestion\r\n        player = AudioPlayer() if args.play else None\r\n```",
+    "review_text": "1. `player` is not very descriptive\r\n2. I think it's better to create the instance inside the `if`, so you can do:\r\n```py\r\n    if args.play:\r\n        audio_player = AudioPlayer()\r\n        # rest of the code\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The function name is too generic."
+        },
+        {
+          "line": 0,
+          "comment": "Document the integer vs float division behavior."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "src/cli/onefuzz/api.py",
+    "expected_comment": "just a heads up. Check-pr will probably fail because the client-secret is not set.\r\nYou will need to update [this](https://github.com/microsoft/onefuzz/blob/a4357c8fb9b4eb2ceee1206c151e6c027f22a990/src/utils/check-pr/check-pr.py#L141) ",
+    "review_text": "1. I think we should use `ClientSecretEnvVar` here.\r\n2. We also have other env vars in utils.py that don't end with `EnvVar`. Should we standardize on one naming convention?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we should use `ClientSecretEnvVar` here.\n2. We also have other env vars in utils.py that don't end with `EnvVar`. Should we standardize on one naming convention?"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "api/services/retention/workflow_run/clear_free_plan_expired_workflow_run_logs.py",
+    "expected_comment": "we should use Repo factory to create repo instead of use DifyAPISQLAlchemyWorkflowNodeExecutionRepository directly",
+    "review_text": "1. `run_ids` is a computed field from `runs`, so it's redundant to pass `run_contexts` and then compute `run_ids` again.\r\n2. The method signature still accepts a sequence of `WorkflowRun` objects but actually accepts a list of `UUID`. Consider changing the method signature to accept a list of UUID (`ids: list[uuid.UUID]`) or updating the call site to convert the list of runs to ids before calling the method.\r\n\r\n```python\r\nreturn DifyAPISQLAlchemyWorkflowNodeExecutionRepository.count_by_runs(session, [run.id for run in runs])\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `run_ids` is a computed field from `runs`, so it's redundant to pass `run_contexts` and then compute `run_ids` again.\n2. The method signature still accepts a sequence of `WorkflowRun` objects but actually accepts a list of `UUID`. Consider changing the method signature to accept a list of UUID (`ids: list[uuid.UUID]`) or updating the call site to convert the list of runs to ids before calling the method.\n\n```python\nreturn DifyAPISQLAlchemyWorkflowNodeExecutionRepository.count_by_runs(session, [run.id for run in runs])\n```"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "rich/console.py",
+    "expected_comment": "N.B. this works the same way, but is written slightly differently, from how `COLUMNS`/`LINES` are handled in a couple of other places in the file, e.g.\r\n```\r\ncolumns = self._environ.get(\"COLUMNS\")\r\n        if columns is not None and columns.isdigit():\r\n            width = int(columns)\r\n```\r\nThe reason for this was to not overcomplicate the `if` with another conditional, given it's already following an `or`. I could change the other `COLUMNS`/`LINES` parts in this file to match what I've done here or vice versa.",
+    "review_text": "1. Why do we need `try/except` here? It seems like it's failing on my system without the try/except.\r\n2. Should we also set `jupyter_rows`?\r\n```suggestion\r\n            jupyter_columns = float_or_none(self._environ.get(\"JUPYTER_COLUMNS\"))\r\n            jupyter_rows = float_or_none(self._environ.get(\"JUPYTER_ROWS\"))\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "Why do we need `try/except` here? It seems like it's failing on my system without the try/except.\n"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "scripts/train.py",
+    "expected_comment": "Comparing version strings this way makes me a little nervous. For example:\r\n\r\n```python\r\n\"10.0.0\" >= \"2.1.0\"  # False\r\n```\r\n\r\nIt's better to check this way:\r\n\r\n```python\r\nfrom packaging import version\r\n\r\nif version.parse(torch.__version__) >= version.parse(\"2.1.0\"):\r\n    ...\r\n```",
+    "review_text": "2.1.0 is the cutoff point here because 2.0.x versions don't have `torch.autocast_full_precision`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "2.0.0 is the cutoff point here because 2.0.x versions don't have `torch.autocast_full_precision`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "guidance_programs/fewshot_cot_as_conversation_ensemble.py",
+    "expected_comment": "As we discussed yesterday @Harsha-Nori , the `guidance` program is just Python, so we can sneak things like this in :-)",
+    "review_text": "",
+    "structured": {
+      "issues": []
+    },
+    "correct": false
+  },
+  {
+    "category": "positive",
+    "file_path": "lib/crewai/src/crewai/a2a/config.py",
+    "expected_comment": "this should be a `default_factory`",
+    "review_text": "1. `default=TransportProtocol(\"JSONRPC\")` should be `default=TransportProtocol.JSONRPC`, same below\r\n2. `TransportProtocol(\"JSONRPC\")` will raise ValueError if JSONRPC is not a valid protocol (which is fine), but we should guard it with `try/except` in case someone monkey patched `HTTP_TRANSPORT_PROTOCOLS`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `default=TransportProtocol(\"JSONRPC\")` should be `default=TransportProtocol.JSONRPC`, same below\n2. `TransportProtocol(\"JSONRPC\")` will raise ValueError if JSONRPC is not a valid protocol (which is fine), but we should guard it with `try/except` in case someone monkey patched `HTTP_TRANSPORT_PROTOCOLS`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "llama-index-core/llama_index/core/base/embeddings/base.py",
+    "expected_comment": "I think this should be `aget` and not `get`, is there a reason for this?\r\nI changed it for now, as we use `aput`",
+    "review_text": "1. I think we can simplify `cached_emb` and `non_cached_texts` by just iterating over `self.embeddings_cache.items()`.\n2. We don't need to do `.get()` and then `.setdefault()`, we can just do `self.embeddings_cache.get(default=[])`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we can simplify `cached_emb` and `non_cached_texts` by just iterating over `self.embeddings_cache.items()`.\n2. We don't need to do `.get()` and then `.setdefault()`, we can just do `self.embeddings_cache.get(default=[])`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "thefuck/rules/choco_install.py",
+    "expected_comment": "```suggestion\r\n    return ((command.script.startswith('choco install') or 'cinst' in command.script_parts)\r\n```\r\n\r\nAlso, the outer parenthesis can be removed.",
+    "review_text": "```suggestion\r\n    return any(arg in command.script_parts for arg in ('choco install', 'cinst'))\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "```suggestion\n    return any(arg in command.script_parts for arg in ('choco install', 'cinst'))\n```"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "python/pathway/xpacks/llm/question_answering.py",
+    "expected_comment": "```suggestion\r\n            doc_with_score=add_score_to_doc(pw.this.doc, pw.this.reranker_score),\r\n```",
+    "review_text": "1. I think we need to move `add_score_to_doc` udf outside of this method as it is used by `_apply_ranking`\r\n2. We can avoid creating another table if we just assign result of `add_score_to_doc` udf to `pw_ai_results_scored`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we need to move `add_score_to_doc` udf outside of this method as it is used by `_apply_ranking`\n2. We can avoid creating another table if we just assign result of `add_score_to_doc` udf to `pw_ai_results_scored`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "tests/rules/test_remove_shell_prompt_literal.py",
+    "expected_comment": "```suggestion\r\n    assert match(Command(script, \"$: command not found\"))\r\n```",
+    "review_text": "1. You don't need `assert` here\r\n2. You can use `monkeypatch.setenv()` to set an environment variable",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "You don't need `assert` here"
+        },
+        {
+          "line": 0,
+          "comment": "You can use `monkeypatch.setenv()` to set an environment variable"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "backend/aci/common/db/crud/linked_accounts.py",
+    "expected_comment": "don't think it's suitable to use func.now here (which is used more in raw sql context, like server default, or onupdate triggers). The codebase use \"now: datetime = datetime.now(UTC)\" on application level.\n",
+    "review_text": "1. `last_used_at` is a property so it can't be set like this\r\n2. `func.now()` will raise an error if called in a session which does not have a transaction started",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `last_used_at` is a property so it can't be set like this"
+        },
+        {
+          "line": 0,
+          "comment": "2. `func.now()` will raise an error if called in a session which does not have a transaction started"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "config.py",
+    "expected_comment": "Put the `firebase` key below the `gcp` key to keep the order consistency with other dicts and tuples.",
+    "review_text": "1. I think we should have `third_party` at the root level, like:\r\n\r\n```python\r\n{\r\n    \"third_party\": {\r\n        \"firebase\": {\r\n            ...\r\n        },\r\n        \"libra\": {\r\n            ...\r\n        }\r\n    }\r\n}\r\n```\r\n\r\nThis is because it makes it easier to extend the config format later if we want to add another category of third party libraries.\r\n\r\n2. Also, can you move all the other configs under `\"third_party\"`?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we should have `third_party` at the root level, like:\n\n```python\n{\n    \"third_party\": {\n        \"firebase\": {\n            ...\n        },\n        \"libra\": {\n            ...\n        }\n    }\n}\n```\n\nThis is because it makes it easier to extend the config format later if we want to add another category of third party libraries.\n\n2. Also, can you move all the other configs under `"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "thefuck/rules/rails_migrations_pending.py",
+    "expected_comment": "```suggestion\r\n    return \"Migrations are pending. To resolve this issue, run:\" in command.output\r\n```",
+    "review_text": "1. `SuggestionRegex` is not defined\r\n2. `match` should return `False` if suggestion is not found",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `SuggestionRegex` is not defined"
+        },
+        {
+          "line": 0,
+          "comment": "2. `match` should return `False` if suggestion is not found"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "gpt_engineer/main.py",
+    "expected_comment": "It's OK to write empty files...\r\n\r\n```suggestion\r\n```",
+    "review_text": "1. I think we want `messages` to always be iterable, even if the step doesn't produce any messages.\r\n2. We could add an optional return value from the step indicating whether it wrote any messages or not, and then only do the archive stuff if it returned True",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we want `messages` to always be iterable, even if the step doesn't produce any messages.\n2. We could add an optional return value from the step indicating whether it wrote any messages or not, and then only do the archive stuff if it returned True"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "official/vision/beta/modeling/layers/nn_layers_test.py",
+    "expected_comment": "Can you also add these tests?\r\n\r\n```python\r\n  def test_conv3d_causal_padding_2d(self):\r\n    \"\"\"Test to ensure causal padding works like standard padding.\"\"\"\r\n    conv3d = nn_layers.Conv3D(\r\n        filters=1,\r\n        kernel_size=(1, 3, 3),\r\n        strides=(1, 2, 2),\r\n        padding='causal',\r\n        use_buffered_input=False,\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    keras_conv3d = tf.keras.layers.Conv3D(\r\n        filters=1,\r\n        kernel_size=(1, 3, 3),\r\n        strides=(1, 2, 2),\r\n        padding='same',\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    inputs = tf.ones([1, 1, 4, 4, 1])\r\n\r\n    predicted = conv3d(inputs)\r\n    expected = keras_conv3d(inputs)\r\n\r\n    self.assertEqual(predicted.shape, expected.shape)\r\n    self.assertAllClose(predicted, expected)\r\n\r\n    self.assertAllClose(predicted,\r\n                        [[[[[9.],\r\n                            [6.]],\r\n                           [[6.],\r\n                            [4.]]]]])\r\n\r\n  def test_conv3d_causal_padding_1d(self):\r\n    \"\"\"Test to ensure causal padding works like standard padding.\"\"\"\r\n    conv3d = nn_layers.Conv3D(\r\n        filters=1,\r\n        kernel_size=(3, 1, 1),\r\n        strides=(2, 1, 1),\r\n        padding='causal',\r\n        use_buffered_input=False,\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    keras_conv1d = tf.keras.layers.Conv1D(\r\n        filters=1,\r\n        kernel_size=3,\r\n        strides=2,\r\n        padding='causal',\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    inputs = tf.ones([1, 4, 1, 1, 1])\r\n\r\n    predicted = conv3d(inputs)\r\n    expected = keras_conv1d(tf.squeeze(inputs, axis=[2, 3]))\r\n    expected = tf.reshape(expected, [1, 2, 1, 1, 1])\r\n\r\n    self.assertEqual(predicted.shape, expected.shape)\r\n    self.assertAllClose(predicted, expected)\r\n\r\n    self.assertAllClose(predicted,\r\n                        [[[[[1.]]],\r\n                          [[[3.]]]]])\r\n```",
+    "review_text": "1. The expected output is incorrect. The depthwise convolution should produce `[[[9.0, 9.0, 9.0], ...` not `[[[9.0, 9.0, 9.0], ...`.\n2. The input values are incorrect. The inputs should be `[[[1.0, 1.0, 1.0], ...` not `[[[9.0, 9.0, 9.0], ...`.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The expected output is incorrect. The depthwise convolution should produce `[[[9.0, 9.0, 9.0], ...` not `[[[9.0, 9.0, 9.0], ...`."
+        },
+        {
+          "line": 0,
+          "comment": "The input values are incorrect. The inputs should be `[[[1.0, 1.0, 1.0], ...` not `[[[9.0, 9.0, 9.0], ...`."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "olmo/model.py",
+    "expected_comment": "```suggestion\r\n        For an explanation of the other arguments, see :class:`BeamSearch`.\r\n```",
+    "review_text": "1. `BeamSearch` should be linked to via :class:`BeamSearch`\n2. The other arguments should also be documented",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `BeamSearch` should be linked to via :class:`BeamSearch`"
+        },
+        {
+          "line": 0,
+          "comment": "2. The other arguments should also be documented"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "scripts/train.py",
+    "expected_comment": "Could you please remind me why this is important?  Usually this is done with an understanding of the underlying operations to minimize data movement but it's not clear if sorting by the axis size is achieving the same goal.",
+    "review_text": "1. I think we should have some examples of what not to shard / what to shard explicitly in the docstring\r\n2. I'm not sure how well understood `largest_axis` is going to be",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we should have some examples of what not to shard / what to shard explicitly in the docstring"
+        },
+        {
+          "line": 0,
+          "comment": "2. I'm not sure how well understood `largest_axis` is going to be"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "llama-index-integrations/program/llama-index-program-evaporate/llama_index/program/evaporate/extractor.py",
+    "expected_comment": "This seems a little arbitrary and a tad too restrictive. What about libraries like `typig` or `time` or `tempfile`?",
+    "review_text": "1. `json` is already in `_SANDBOX_BUILTINS`, so this doesn't do anything\r\n2. I think we want to keep `string` in here because otherwise extracting from strings will be limited to things like `.join()`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `json` is already in `_SANDBOX_BUILTINS`, so this doesn't do anything\n2. I think we want to keep `string` in here because otherwise extracting from strings will be limited to things like `.join()`"
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "olmo/data/iterable_dataset.py",
+    "expected_comment": "thought: This locks us to being exactly 2 batches ahead. A config for changing the 2 or the queue_size more broadly could be helpful if we find that we are either:\n\n1. bottle-necked by data retrieval still (say, if data retrieval is not consistent in speed), and so would like to prepare extra batches; or,\n2. bottle-necked by CPU memory somehow and want to bring down the number of instances we have stored in advance.",
+    "review_text": "1. I think you can remove the `if num_threads:` guard and just use `num_threads`. You will get an error if it's `None`.\n2. The formula here doesn't make sense to me. Why do you need to multiply by two? What does the `queue_size` represent?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The formula here doesn't make sense to me. Why do you need to multiply by two? What does the `queue_size` represent?"
+        },
+        {
+          "line": 0,
+          "comment": "The function name is too generic."
+        },
+        {
+          "line": 0,
+          "comment": "Consider adding input validation for division by zero."
+        },
+        {
+          "line": 0,
+          "comment": "Document the integer vs float division behavior."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "api/tests/unit_tests/controllers/console/datasets/test_external_dataset_payload.py",
+    "expected_comment": "```suggestion\n    payload = {\n```\n\nit's just dict[str, str]",
+    "review_text": "1. The payload literal is long and should be wrapped with spaces for readability.\r\n2. The payload literal uses `object` as the type annotation which is incorrect. It should be `dict[str, str] | list[dict[str, str]]` since these are the expected types of the data fields in the JSON schema.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The payload literal is long and should be wrapped with spaces for readability."
+        },
+        {
+          "line": 0,
+          "comment": "The payload literal uses `object` as the type annotation which is incorrect. It should be `dict[str, str] | list[dict[str, str]]` since these are the expected types of the data fields in the JSON schema."
+        }
+      ]
+    },
+    "correct": true
+  },
+  {
+    "category": "positive",
+    "file_path": "conanfile.py",
+    "expected_comment": "Please do specify `cmake_target_name` similar to\r\nhttps://github.com/conan-io/conan-center-index/blob/master/recipes/catch2/3.x.x/conanfile.py#L168\r\n\r\nThat way you would be able to correctly use `Catch2::Catch2WithMain` target instead of the lowercase. ",
+    "review_text": "",
+    "structured": {
+      "issues": []
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "gpt_engineer/db.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The `__setitem__` method lacks error handling for cases where the directory doesn't exist or isn't writable. If `self.path` points to a file rather than a directory, attempting to create the file will fail without any warning or error.\n2. The docstring on line 6 says this implements a dict-like interface, but it only partially does so (supports reading files but not directories). This could be clarified.\n3. Consider adding a `clear()` method to fully implement the dict interface and remove all stored files.\n4. The implementation is specific to utf-8 files. If you want to support other encodings or binary data, more work is needed.\n5. The implementation doesn't handle file system encodings differently from utf-8. If filenames contain non-ASCII characters, this class might read them incorrectly.\n6. The implementation doesn't preserve file metadata like permissions or timestamps when overwriting files.\n7. The implementation doesn't prevent overwriting existing directories",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The `__setitem__` method lacks error handling for cases where the directory doesn't exist or isn't writable. If `self.path` points to a file rather than a directory, attempting to create the file will fail without any warning or error."
+        },
+        {
+          "line": 0,
+          "comment": "The docstring on line 6 says this implements a dict-like interface, but it only partially does so (supports reading files but not directories). This could be clarified."
+        },
+        {
+          "line": 0,
+          "comment": "Consider adding a `clear()` method to fully implement the dict interface and remove all stored files."
+        },
+        {
+          "line": 0,
+          "comment": "If you want to support other encodings or binary data, more work is needed."
+        },
+        {
+          "line": 0,
+          "comment": "The implementation doesn't handle file system encodings differently from utf-8. If filenames contain non-ASCII characters, this class might read them incorrectly."
+        },
+        {
+          "line": 0,
+          "comment": "The implementation doesn't preserve file metadata like permissions or timestamps when overwriting files."
+        },
+        {
+          "line": 0,
+          "comment": "The implementation doesn't prevent overwriting existing directories"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "tests/tracing/test_tracing.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The `test_trace_batch_marked_as_failed_on_finalize_error` test creates a new `Agent` and `Task` instances each time it runs. This can lead to VCR cassettes recording different API calls every time the test runs, which can result in unnecessary API calls and potentially create clutter in the cassettes directory. Consider reusing a single `Agent` and `Task` instance across multiple invocations of the test if possible.\n2. The test sets `os.environ[\"CREWAI_TRACING_ENABLED\"]` but doesn't verify that the `trace_client` module correctly detects whether tracing is enabled based on the environment variable. The test only checks if `trace_client.send_trace_batch()` is called once. Consider adding assertions to verify that the `trace_client` module uses the correct endpoint URL (e.g., `https://api.crewai.com/v1/trace/batch-failed`) and that the `send_trace_batch()` method is not called at all",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The test creates a new Agent and Task instances each time it runs."
+        },
+        {
+          "line": 0,
+          "comment": "The test sets CREWAI_TRACING_ENABLED but doesn't verify trace_client uses the env var correctly."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "src/crewai/utilities/events/listeners/tracing/trace_listener.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The PR description mentions using `is_tracing_enabled` but the implementation uses `is_tracing_enab`. This should be corrected to `is_tracing_enabled`.\n2. The PR description talks about removing deprecated functions but the commit message still references `get_crewai_version_from_env`. This should be updated to reflect the actual changes made (removing deprecated functions).\n3. The PR description mentions fixing type annotations but the commit message only mentions removing deprecated functions. These should be aligned with what's actually done in the code change.\n4. The PR description talks about removing unnecessary imports but the commit message doesn't mention it explicitly. This should be clarified in the commit message.\n5. The PR description mentions adding docstrings but the commit message doesn't mention it. This should be mentioned as part of the changes made in the commit message.\n6. The PR description talks about removing deprecated functions but the commit message doesn't mention it. This should be removed from the commit message as it",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The PR description mentions using `is_tracing_enabled` but the implementation uses `is_tracing_enab`. This should be corrected to `is_tracing_enabled`."
+        },
+        {
+          "line": 0,
+          "comment": "The PR description talks about removing deprecated functions but the commit message still references `get_crewai_version_from_env`. This should be updated to reflect the actual changes made (removing deprecated functions)."
+        },
+        {
+          "line": 0,
+          "comment": "The PR description mentions fixing type annotations but the commit message only mentions removing deprecated functions. These should be aligned with what's actually done in the code change."
+        },
+        {
+          "line": 0,
+          "comment": "The PR description talks about removing unnecessary imports but the commit message doesn't mention it explicitly. This should be clarified in the commit message."
+        },
+        {
+          "line": 0,
+          "comment": "The PR description mentions adding docstrings but the commit message doesn't mention it. This should be mentioned as part of the changes made in the commit message."
+        },
+        {
+          "line": 0,
+          "comment": "The PR description talks about removing deprecated functions but the commit message doesn't mention it. This should be removed from the commit message as it"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "lib/crewai/tests/knowledge/test_knowledge.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The function is already covered by tests, so adding more tests for the same functionality won't increase coverage. Consider refactoring the existing test if necessary, but new tests should not be added unless absolutely required.\n2. Avoid duplicating code. If there's a need to repeat logic, encapsulate it in a helper function to keep duplication to a minimum.\n3. Use `assert_not_equal` instead of `!=` for better error messages when assertions fail.\n4. Instead of manually constructing SHA-256 hashes, utilize Python's `hashlib` to ensure consistency with the actual implementation.\n5. Simplify the duplicate detection logic by converting the list of document dicts to a set of JSON-encoded strings.\n6. Remove unnecessary whitespace changes at the end of the file.\n7. Consider using dataclasses for the document fixture to simplify equality checks and improve readability.\n8. Add type annotations to the custom `DocumentId` class for clarity.\n9. Minor formatting adjustments like removing blank",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "olmo/train.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. I think it is better to use `float(self.cfg.max_duration).strip()` instead of `self.cfg.max_duration.strip()`, because latter will raise an error when `cfg.max_duration` is `None`.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think it is better to use `float(self.cfg.max_duration).strip()` instead of `self.cfg.max_duration.strip()`, because latter will raise an error when `cfg.max_duration` is `None`."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "test/test_routes.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via `APP_CONFIG_DIR`. Consider adding a test case to verify this behavior.\r\n2. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via `FLASK_ENV`. Consider adding a test case to verify this behavior.\r\n3. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via command line argument. Consider adding a test case to verify this behavior.\r\n4. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via environment variable. Consider adding a test case to verify this behavior.\r\n5. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via multiple configuration sources with conflicting values. Consider adding a test case to verify this behavior.\r\n6. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via multiple configuration sources with consistent values. Consider adding a test case to verify this behavior.\r\n7",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via `APP_CONFIG_DIR`. Consider adding a test case to verify this behavior.\n2. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via `FLASK_ENV`. Consider adding a test case to verify this behavior.\n3. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via command line argument. Consider adding a test case to verify this behavior.\n4. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via environment variable. Consider adding a test case to verify this behavior.\n5. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via multiple configuration sources with conflicting values. Consider adding a test case to verify this behavior.\n6. The tests don't check if `CONFIG_DISABLE` is applied correctly when set via multiple configuration sources with consistent values. Consider adding a test case to verify this behavior.\n7"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "tests/rules/test_switch_lang.py",
+    "expected_comment": "No issues found.",
+    "review_text": "04f5c4a actually fixes some stuff I broke last time, so thanks! :D",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "autogpt_platform/backend/backend/blocks/github/pull_requests.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0xA3: I think we should add some more test inputs here so that users can see what the outputs look like (url, sha).\r\n\r\nI know you said not to worry about tests but these kinds of blocks really benefit from tests!",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "0xA3: I think we should add some more test inputs here so that users can see what the outputs look like (url, sha).\n\nI know you said not to worry about tests but these kinds of blocks really benefit from tests!"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "pretrain_data/merger/merger/streams.py",
+    "expected_comment": "No issues found.",
+    "review_text": "2 spaces indented lines 46-50\r\n\r\n```suggestion\r\n    if stream\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 46,
+          "comment": "2 spaces indented lines 46-50\n\n```suggestion\n    if stream\n```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "llama-index-integrations/llms/llama-index-llms-openai/tests/test_openai.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. I think we should move this test to `test_openai_chat.py` since it's related to chat mode specifically\r\n2. We can simplify this test by using `await llm._send_message(...)`, then asserting on the messages sent to OpenAI",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "Move this test to `test_openai_chat.py` since it's specific to chat mode"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "src/datasets/features/features.py",
+    "expected_comment": "No issues found.",
+    "review_text": "100% agree with removing these changes.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "qa/pull-tester/rpc-tests.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0xA548C3D9 is correct.\r\n\r\n```suggestion\r\n        'getblockbyheight.py',\r\n        'getblockhashes.py',\r\n        'getblockcount.py',\r\n        'getbestblockhash.py',\r\n        'getblocktemplate.py',\r\n        'getblocktopokey.py',\r\n        'getblockversiongraph.py',\r\n        'getchaintips.py',\r\n        'getchaintipstats.py',\r\n        'getchaintxstats.py',\r\n        'getdifficulty.py',\r\n        'getmempoolinfo.py',\r\n        'getnetworkinfo.py',\r\n        'getpeerinfo.py',\r\n        'getrawmempool.py',\r\n        'gettxoutproof.py',\r\n        'getwork.py',\r\n        'p2psync.py',\r\n        'pruneblocks.py',\r\n        'pruneutxoindex.py',\r\n        'setban.py',\r\n        'setnetworkactive.py',\r\n        'submitblock.py',\r\n        'verifychain.py',\r\n    ]",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "mlx_audio/tts/generate.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. I think we can remove `-> np.ndarray` here.\r\n2. We don't need to put blank line between functions.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "We don't need to put blank line between functions."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "autogpt_platform/backend/backend/sdk/registry.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 typo, No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "src/models/tools.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 errors, 0 warnings\r\nNo issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "src/textual/command.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "enterprise/integrations/utils.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "api/core/app/apps/base_app_generator.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. No need to repeat `value`:\r\n```suggestion\r\n                if not isinstance(v:\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "No need to repeat `value`:"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "rich/console.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 errors, 0 warnings, 0 messages.\r\nNo issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "test/test_utils.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The test `test_legacy_arguments` (defined in this file) calls `audio_to_float32`, but the corresponding implementation (`fastrtc/utils.py`) has not been provided. This will cause a runtime error when running the tests.\n2. The test name suggests this function checks legacy arguments, but it actually tests calling the function with a tuple containing a sample rate and a NumPy array (likely intended to be float).",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The test `test_legacy_arguments` (defined in this file) calls `audio_to_float32`, but the corresponding implementation (`fastrtc/utils.py`) has not been provided. This will cause a runtime error when running the tests."
+        },
+        {
+          "line": 0,
+          "comment": "The test name suggests this function checks legacy arguments, but it actually tests calling the function with a tuple containing a sample rate and a NumPy array (likely intended to be float)."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "api/tests/unit_tests/services/test_restore_archived_workflow_run.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The new test `test_restore_table_records_unknown_table` was added in commit c98c7f4 but was reverted in 3a0b0d4 because it's testing implementation details rather than the intended behavior of only restoring known tables.\n2. The old test `test_restore_table_records_returns_rowcount` was removed in commit 3a0b0d4 but was incorrectly stated as adding a new test in the commit message.\n3. The test `_TEST_TABLES` constant in `services/retention/workflow_run/restore_archived_workflow_run.py` should also be updated to include `\"unknown_table\"` if this functionality is intended to be preserved in some form.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The new test `test_restore_table_records_unknown_table` was added in commit c98c7f4 but was reverted in 3a0b0d4 because it's testing implementation details rather than the intended behavior of only restoring known tables."
+        },
+        {
+          "line": 0,
+          "comment": "The old test `test_restore_table_records_returns_rowcount` was removed in commit 3a0b0d4 but was incorrectly stated as adding a new test in the commit message."
+        },
+        {
+          "line": 0,
+          "comment": "`_TEST_TABLES` should also be updated in `services/retention/workflow_run/restore_archived_workflow_run.py`."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "src/openpi/training/utils.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0/10 points for naming\r\n\r\n```suggestion\r\n    return tree_to_info(tree, lambda x: f\"{x.ndim}<{x.dtype}\")\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "0/10 points for naming\n\n```suggestion\n    return tree_to_info(tree, lambda x: f'{x.ndim}< {x.dtype}>')\n```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "tests/unit/runtime/zero/test_nvme_checkpointing.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "llama-index-core/tests/prompts/test_base.py",
+    "expected_comment": "No issues found.",
+    "review_text": "2nd request: could you add a `test_chat_template_no_blocks` to verify we don't error when there's no blocks?",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "2nd request: could you add a `test_chat_template_no_blocks` to verify we don't error when there's no blocks?"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "diagrams/oci/monitoring.py",
+    "expected_comment": "No issues found.",
+    "review_text": "2 typos here:\r\n\r\n```suggestion\r\nclass Workflows(_Monitoring):\r\n    _icon = \"workflows.png\"\r\n\r\nclass Triggers(_Monitoring):\r\n    _icon = \"triggers.png\"\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "2 typos here:"
+        },
+        {
+          "line": 0,
+          "comment": "```suggestion"
+        },
+        {
+          "line": 0,
+          "comment": "class Workflows(_Monitoring):"
+        },
+        {
+          "line": 0,
+          "comment": "    _icon = \"workflows.png\""
+        },
+        {
+          "line": 0,
+          "comment": ""
+        },
+        {
+          "line": 0,
+          "comment": "class Triggers(_Monitoring):"
+        },
+        {
+          "line": 0,
+          "comment": "    _icon = \"triggers.png\""
+        },
+        {
+          "line": 0,
+          "comment": "```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "rdagent/log/ui/utils.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "aipolabs/server/tests/routes/projects/test_projects.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The tests should be flake8 non-fatally disable `E9999:SyntaxError: cannot handle this syntax` errors\r\n2. The tests should be black non-fatally disable `W291trailing whitespace`",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The tests should be flake8 non-fatally disable `E9999:SyntaxError: cannot handle this syntax` errors"
+        },
+        {
+          "line": 0,
+          "comment": "The tests should be black non-fatally disable `W291 trailing whitespace`"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "src/textual/renderables/sparkline.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. `buckets` is not needed as it's only used once\r\n2. `bucket_values` should also be renamed\r\n\r\n```suggestion\r\n        bucket_ranges = tuple(\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `buckets` is not needed as it's only used once\n2. `bucket_values` should also be renamed\n\n```suggestion\n        bucket_ranges = tuple(\n```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "thefuck/system/win32.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The `return` in line 20 is unnecessary and redundant.\r\n2. The `const.KEY_DOWN` constant (line 4) is never returned by this function.\r\n\r\nThese changes simplify the code:\r\n```suggestion\r\ndef get_key():\r\n    while True:\r\n        ch = msvcrt.getch()\r\n        if ch == b'\\x03':\r\n            raise const.KEY_CTRL_C\r\n        if ch in (b'H', b'K'):\r\n            return const.KEY_UP if ch == b'H' else const.KEY_DOWN\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 1,
+          "comment": "The `return` in line 20 is unnecessary and redundant."
+        },
+        {
+          "line": 2,
+          "comment": "The `const.KEY_DOWN` constant (line 4) is never returned by this function."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "src/textual/css/stylesheet.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "src/openpi/training/config.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0xA5F00D wrote on Discord:\r\n\r\nI think we can remove `num_train_steps` from all these configs because it's not used in `run_training.py`.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we can remove `num_train_steps` from all these configs because it's not used in `run_training.py`."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "src/openpi/models/exported_test.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. The blank lines between `_model.restore_params` and `_checkpoints.load_norm_stats` calls are redundant and unnecessary.\r\n2. These two `load_norm_stats` calls now call with an extra `\"trossen\"` processor argument, but the actual `convert_to_openpi` calls do not include the processor parameter. This creates inconsistent behavior and could lead to confusion about what processors are actually being used during conversion.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The blank lines between `_model.restore_params` and `_checkpoints.load_norm_stats` calls are redundant and unnecessary."
+        },
+        {
+          "line": 0,
+          "comment": "These two `load_norm_stats` calls now call with an extra `"
+        },
+        {
+          "line": 0,
+          "comment": "This creates inconsistent behavior and could lead to confusion about what processors are actually being used during conversion."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "deepspeed/utils/nvtx.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0xA5F0: I think we can remove `is_compiling` check from all similar decorators now (e.g., `instrument_mflop_rnvtx`)",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "0xA5F0: I think we can remove `is_compiling` check from all similar decorators now (e.g., `instrument_mflop_rnvtx`)"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "rich/_null_file.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. I think we should make this a `@dataclass` with all methods defaulted to `...`. Then it will be impossible to call any of these methods without overriding them.\r\n2. We can then do something like\r\n```py\r\nNULL_FILE: NullFile = dataclasses.replace(NullFile())\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. I think we should make this a `@dataclass` with all methods defaulted to `...`. Then it will be impossible to call any of these methods without overriding them.\n\n2. We can then do something like\n```py\nNULL_FILE: NullFile = dataclasses.replace(NullFile())\n```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "llama-index-core/tests/base/llms/test_types.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. I think we can drop `u` here\r\n2. We don't need to type `url=` again\r\n```suggestion\r\n    b = VideoBlock(url=AnyUrl(url=data_url))\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "I think we can drop `u` here"
+        },
+        {
+          "line": 0,
+          "comment": "We don't need to type `url=` again"
+        },
+        {
+          "line": 0,
+          "comment": "```suggestion"
+        },
+        {
+          "line": 0,
+          "comment": "    b = VideoBlock(AnyUrl(url=data_url))"
+        },
+        {
+          "line": 0,
+          "comment": "```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "aipolabs/common/db/crud/linked_accounts.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0xA34F: No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "scrapegraphai/nodes/merge_answers_node.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "examples/azure/smart_scraper_azure_openai.py",
+    "expected_comment": "No issues found.",
+    "review_text": "2 minor things:\r\n\r\n```suggestion\r\n# ***********\r\n```\r\n\r\nand \r\n\r\n```suggestion\r\n# *************\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "2 minor things:\n\n```suggestion\n# ***********\n```\n\nand \n\n```suggestion\n# *************\n```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "deepspeed/utils/nvtx.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 nitpick here, but I think it makes sense to keep `enable_nvtx` at module scope so that users can disable rather than just have a global flag.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "0 nitpick here, but I think it makes sense to keep `enable_nvtx` at module scope so that users can disable rather than just have a global flag."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "deepspeed/runtime/pipe/engine.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "autogpt_platform/backend/backend/executor/manager.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. No need to capture `e` if you're just re-raising it later\r\n2. The comment is semantically incorrect\r\n\r\n```suggestion\r\n            execution_stats.input_size = input_size\r\n            execution_stats.output_size = output_size\r\n            if original_user:\r\n                scope.set_user(original_user)\r\n            if original_tags:\r\n                scope._tags.update(original_tags)\r\n            # Restore original scope before re-raising to maintain normal error flow\r\n            sentry_sdk.set_scope(scope)\r\n            raise e\r\n```",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "autogpt_platform/backend/test/test_data_creator.py",
+    "expected_comment": "No issues found.",
+    "review_text": "100% nit: I prefer explicit typing so we don't run into these issues later.\r\n\r\n```suggestion\r\n                data={\r\n                    \"user_id\": str(user.id),\r\n                    \"agent_graph_id\": str(graph.id),\r\n                    \"agent_graph_version\": float(graph.version),\r\n                    \"is_favorite\": random.choice([True, False]),\r\n                    \"is_created_by_user\": random.choice([True, False]),\r\n                    \"is_archived\": random.choice([\r\n```",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "openhands/app_server/web_client/default_web_client_config_injector.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 errors, 0 warnings\r\nNo issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "api/tests/integration_tests/tasks/test_remove_app_and_related_data_task.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "src/datasets/dataset_dict.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. `bind` -> `BoundFunction`\n2. `partial` -> `PartialFunction`\n\n```suggestion\nclass BoundFunction(PartialFunction):\n    \"\"\"Wraps a function along with some fixed arguments and keyword arguments.\"\"\"\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `bind` -> `BoundFunction`\n2. `partial` -> `PartialFunction`\n\n```suggestion\nclass BoundFunction(PartialFunction):\n    \n    \"\"\"Wraps a function along with some fixed arguments and keyword arguments.\n    \"\"\""
+        },
+        {
+          "line": 0,
+          "comment": "Typing import should be at the top."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "projects/TestScripts/testRandomOrder.py",
+    "expected_comment": "No issues found.",
+    "review_text": "10 instead of 100 as we only report on distinct lists\r\n```suggestion\r\n            'Got {} distinct lists from {} seeds'.format(\r\n                len(lists), num_seeds))\r\n```",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "10 instead of 100 as we only report on distinct lists\n```suggestion\n            'Got {} distinct lists from {} seeds'.format(\n                len(lists), num_seeds))\n```"
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "tests/rules/test_git_hook_bypass.py",
+    "expected_comment": "No issues found.",
+    "review_text": "0 errors, 0 warnings after lint.\r\nNo issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "src/openpi/models/lora_test.py",
+    "expected_comment": "No issues found.",
+    "review_text": "1. `output` and `output_lora` should be added as asserts.\r\n2. The first one is already tested in `test_lora_apply_same_output`.",
+    "structured": {
+      "issues": [
+        {
+          "line": 0,
+          "comment": "1. `output` and `output_lora` should be added as asserts.\n2. The first one is already tested in `test_lora_apply_same_output`."
+        }
+      ]
+    },
+    "correct": false
+  },
+  {
+    "category": "negative",
+    "file_path": "wisp/trainers/multiview_trainer.py",
+    "expected_comment": "No issues found.",
+    "review_text": "No issues found.",
+    "structured": {
+      "issues": []
+    },
+    "correct": true
+  },
+  {
+    "category": "negative",
+    "file_path": "tests/test_pretty.py",
+    "expected_comment": "No issues found.",
+    "review_text": "100% of the new tests in this PR are flake8 non-compliant due to the extra whitespace I added on line 205.\r\n\r\nPlease remove the trailing whitespace from all new lines in this file that have been added in this PR.\r\n\r\nThanks!\r\n-John",
+    "structured": {
+      "issues": [
+        {
+          "line": 205,
+          "comment": "Remove trailing whitespace at line 205."
+        }
+      ]
+    },
+    "correct": false
+  }
+]
