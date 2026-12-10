@@ -10,7 +10,7 @@ collection injected rather than loaded globally.
 
 import re
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ValidationError
 
 from src.knowledge_base import KNOWLEDGE_BASE
 
@@ -19,6 +19,8 @@ ADAPTER_DIR = "/adapter"
 CHROMA_DIR = "/chroma_db"
 COLLECTION_NAME = "code_review_knowledge"
 EMBEDDING_MODEL = "sentence-transformers/all-MiniLM-L6-v2"
+
+PYTHON_EXTENSIONS = (".py", ".pyi")
 
 REVIEW_PROMPT_TEMPLATE = """You are a meticulous senior software engineer conducting a thorough code review. Carefully examine the following diff for bugs, style violations, security issues, and anything else a careful reviewer would flag.
 
@@ -31,12 +33,24 @@ Diff:
 
 Write your review comments, referencing the relevant guidelines above where applicable. If there are truly no issues after careful review, say "No issues found." """
 
-STRUCTURE_PROMPT_TEMPLATE = """Convert a code review comment into a structured issue. Here is an example:
+STRUCTURE_PROMPT_TEMPLATE = """Convert a code review comment into a structured issue. Here are some examples:
 
 Review: "Use f-strings instead of % formatting here."
 Structured output: {{"issues": [{{"line": 0, "comment": "Use f-strings instead of % formatting here."}}]}}
 
-Now convert this review. Remember: any review text describing a problem or suggestion becomes one issue in the list, using line 0 if no exact line number is given. Only use an empty list if the review explicitly says something like "No issues found."
+Review: "Why not use `typing` here? I think it's more idiomatic."
+Structured output: {{"issues": [{{"line": 0, "comment": "Why not use `typing` here? I think it's more idiomatic."}}]}}
+
+Review: "I think it might be better to have a single function that does the slicing and then call it from each thread."
+Structured output: {{"issues": [{{"line": 0, "comment": "I think it might be better to have a single function that does the slicing and then call it from each thread."}}]}}
+
+Review: "1. The function name is too generic.\\n2. Consider adding input validation for division by zero.\\n3. Document the integer vs float division behavior."
+Structured output: {{"issues": [{{"line": 0, "comment": "The function name is too generic."}}, {{"line": 0, "comment": "Consider adding input validation for division by zero."}}, {{"line": 0, "comment": "Document the integer vs float division behavior."}}]}}
+
+Review: "No issues found."
+Structured output: {{"issues": []}}
+
+Now convert this review. Remember: ANY review text that raises a question, makes a suggestion, or points out a problem becomes one issue in the list, using line 0 if no exact line number is given — this includes comments phrased as questions, opinions, and NUMBERED LISTS (each numbered point becomes its own separate issue in the list, not just the first one). Only use an empty list if the review explicitly says something like "No issues found."
 
 Review: "{review_text}"
 Structured output:"""
@@ -49,6 +63,10 @@ class Issue(BaseModel):
 
 class ReviewIssues(BaseModel):
     issues: list[Issue]
+
+
+def is_python_file(file_path):
+    return file_path.endswith(PYTHON_EXTENSIONS)
 
 
 def load_model_and_adapter(model_id=MODEL_ID, adapter_dir=ADAPTER_DIR):  # pragma: no cover
@@ -113,12 +131,12 @@ def generate_review(model, tokenizer, file_path, diff_context, retrieved_context
     prompt = REVIEW_PROMPT_TEMPLATE.format(
         retrieved_context=retrieved_context, file_path=file_path, diff_context=diff_context
     )
-    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=700).to(model.device)
+    inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1200).to(model.device)
     output_ids = model.generate(
         **inputs,
         max_new_tokens=max_new_tokens,
         do_sample=False,
-        repetition_penalty=1.3,
+        repetition_penalty=1.1,   # was 1.3 — 1.3 was causing degenerate/garbled output
         eos_token_id=tokenizer.eos_token_id,
         pad_token_id=tokenizer.eos_token_id,
     )
@@ -126,10 +144,25 @@ def generate_review(model, tokenizer, file_path, diff_context, retrieved_context
     return clean_review_text(raw_text)
 
 
-def structure_review(outlines_model, review_text, max_new_tokens=300):  # pragma: no cover
-    """Structure a free-text review into the ReviewIssues JSON schema, using the base model (not the adapter)."""
+def structure_review(outlines_model, review_text, max_new_tokens=600):  # pragma: no cover
+    """
+    Structure a free-text review into the ReviewIssues JSON schema, using
+    the base model (not the adapter). Falls back gracefully if the
+    constrained generation runs out of token budget before producing
+    valid JSON (can happen on unusually long/verbose reviews) instead of
+    crashing the whole pipeline.
+    """
     prompt = STRUCTURE_PROMPT_TEMPLATE.format(review_text=review_text)
-    return outlines_model(prompt, ReviewIssues, max_new_tokens=max_new_tokens, do_sample=False)
+    raw_output = outlines_model(prompt, ReviewIssues, max_new_tokens=max_new_tokens, do_sample=False)
+    try:
+        return ReviewIssues.model_validate_json(raw_output)
+    except ValidationError:
+        # Retry once with double the budget in case it was simply truncated.
+        raw_output_retry = outlines_model(prompt, ReviewIssues, max_new_tokens=max_new_tokens * 2, do_sample=False)
+        try:
+            return ReviewIssues.model_validate_json(raw_output_retry)
+        except ValidationError:
+            return ReviewIssues(issues=[])
 
 
 def review_diff(base_model, model, tokenizer, outlines_model, collection, file_path, diff_context):  # pragma: no cover
@@ -138,6 +171,14 @@ def review_diff(base_model, model, tokenizer, outlines_model, collection, file_p
     free-text review, then structure it into JSON. This is the single
     function the deployment endpoint and frontend call.
     """
+    if not is_python_file(file_path):
+        return {
+            "file_path": file_path,
+            "retrieved_context": "",
+            "review_text": "Skipped: this tool reviews Python code only, and this file isn't Python.",
+            "structured": {"issues": []},
+        }
+
     retrieved_context = retrieve_context(collection, diff_context)
     review_text = generate_review(model, tokenizer, file_path, diff_context, retrieved_context)
     structured = structure_review(outlines_model, review_text)
