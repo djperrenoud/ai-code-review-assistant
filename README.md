@@ -4,26 +4,6 @@ A fine-tuned LLM that reviews GitHub pull request diffs and produces structured,
 actionable review comments, grounded in PEP 8 and OWASP guidelines via retrieval,
 and deployed as a live API with a Gradio frontend.
 
-## Architecture
-
-```mermaid
-graph TD
-    A[User: pastes diff or GitHub PR URL] --> B[Gradio Frontend]
-    B -->|HTTP POST /review| C[Modal API Endpoint<br/>FastAPI via @modal.asgi_app]
-    C --> D{Is this a Python file?}
-    D -->|No| E[Skip: return 'not Python' message]
-    D -->|Yes| F[Retrieve context from ChromaDB<br/>PEP 8 / OWASP knowledge base]
-    F --> G[Generate free-text review<br/>Qwen2.5-Coder-3B + QLoRA adapter]
-    G --> H[Structure into JSON<br/>Outlines + base model]
-    H --> I{Valid JSON?}
-    I -->|Yes| J[Return structured issues]
-    I -->|No, retry with 2x tokens| H
-    I -->|Still fails| K[Fall back to empty issue list]
-    J --> B
-    K --> B
-    E --> B
-```
-
 ## How it works
 
 1. **Input**: a code diff, either pasted directly or fetched from a GitHub PR URL
@@ -70,3 +50,23 @@ uv run pytest tests/ -v             # run the test suite
 See [`DECISIONS.md`](./DECISIONS.md) for the full reasoning behind each major
 choice (model, training approach, evaluation methodology, deployment platform,
 etc.) and what I'd do differently or add with more time.
+
+## Architecture
+
+```mermaid
+graph TD
+    A[User: pastes diff or GitHub PR URL] --> B[Gradio Frontend]
+    B -->|HTTP POST /review| C[Modal API Endpoint<br/>FastAPI via @modal.asgi_app]
+    C --> D{Is this a Python file?}
+    D -->|No| E[Skip: return 'not Python' message]
+    D -->|Yes| F[Retrieve context from ChromaDB<br/>PEP 8 / OWASP knowledge base]
+    F --> G[Generate free-text review<br/>Qwen2.5-Coder-3B + QLoRA adapter]
+    G --> H[Structure into JSON<br/>Outlines + base model]
+    H --> I{Valid JSON?}
+    I -->|Yes| J[Return structured issues]
+    I -->|No, retry with 2x tokens| H
+    I -->|Still fails| K[Fall back to empty issue list]
+    J --> B
+    K --> B
+    E --> B
+```
