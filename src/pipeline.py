@@ -119,18 +119,42 @@ def retrieve_context(collection, diff_context, n_results=2):
 
 def clean_review_text(text):
     """
-    Strip empty markdown code fences (```lang\n``` with nothing inside)
-    that sometimes appear before the actual comment text, which were
-    confusing the structuring step into treating the review as empty.
+    Strip empty markdown code fences with nothing inside, which sometimes
+    appear before the actual comment text and were confusing the
+    structuring step into treating the review as empty.
     """
     return re.sub(r"```\w*\s*```", "", text).strip()
 
 
-def generate_review(model, tokenizer, file_path, diff_context, retrieved_context, max_new_tokens=200):  # pragma: no cover
-    """Generate a free-text code review, grounded in retrieved context, using the fine-tuned model."""
-    prompt = REVIEW_PROMPT_TEMPLATE.format(
+def build_review_prompt(tokenizer, file_path, diff_context, retrieved_context):
+    """
+    Assemble the review prompt and wrap it in the model's chat template.
+
+    MUST stay identical to build_prompt() in train_v4.py. v3 fed raw text to
+    an -Instruct model, which showed up at inference as the model continuing
+    the diff instead of reviewing it.
+    """
+    body = REVIEW_PROMPT_TEMPLATE.format(
         retrieved_context=retrieved_context, file_path=file_path, diff_context=diff_context
     )
+    return tokenizer.apply_chat_template(
+        [{"role": "user", "content": body}],
+        tokenize=False,
+        add_generation_prompt=True,
+    )
+
+
+def generate_review(model, tokenizer, file_path, diff_context, retrieved_context, max_new_tokens=200):  # pragma: no cover
+    """
+    Generate a free-text code review, grounded in retrieved context, using
+    the fine-tuned model.
+
+    Generated tokens are sliced by token position rather than by character
+    offset into the decoded string. Slicing by len(prompt) silently ate the
+    start of the review whenever the prompt itself hit max_length, since the
+    decoded prompt was then shorter than the original prompt string.
+    """
+    prompt = build_review_prompt(tokenizer, file_path, diff_context, retrieved_context)
     inputs = tokenizer(prompt, return_tensors="pt", truncation=True, max_length=1200).to(model.device)
     output_ids = model.generate(
         **inputs,
@@ -140,7 +164,8 @@ def generate_review(model, tokenizer, file_path, diff_context, retrieved_context
         eos_token_id=tokenizer.eos_token_id,
         pad_token_id=tokenizer.eos_token_id,
     )
-    raw_text = tokenizer.decode(output_ids[0], skip_special_tokens=True)[len(prompt):].strip()
+    new_tokens = output_ids[0][inputs["input_ids"].shape[1]:]
+    raw_text = tokenizer.decode(new_tokens, skip_special_tokens=True).strip()
     return clean_review_text(raw_text)
 
 

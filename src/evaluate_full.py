@@ -3,6 +3,9 @@ Scaled-up evaluation: 50 positive + 50 negative held-out examples, run
 through the full production pipeline (review_diff), to get a tighter
 confidence interval than the original 20-example eval.
 
+Points at the v4 adapter. Results are written to eval_results_v4.json so
+the v3 baseline stays intact for comparison.
+
 Each example is wrapped in a try/except so a single generation failure
 (e.g. the structuring step running out of token budget on an unusually
 long review) logs an error and is recorded as incorrect, rather than
@@ -31,7 +34,7 @@ image = (
     .add_local_python_source("src")
 )
 
-adapter_volume = modal.Volume.from_name("code-review-adapter-v3", create_if_missing=False)
+adapter_volume = modal.Volume.from_name("code-review-adapter-v4", create_if_missing=False)
 chroma_volume = modal.Volume.from_name("code-review-chroma", create_if_missing=True)
 
 ADAPTER_DIR = "/adapter"
@@ -39,6 +42,8 @@ CHROMA_DIR = "/chroma_db"
 
 N_POSITIVE_EVAL = 50
 N_NEGATIVE_EVAL = 50
+
+RESULTS_PATH = "eval_results_v4.json"
 
 
 @app.function(
@@ -131,7 +136,12 @@ def run_full_evaluation():
     n_correct = sum(r["correct"] for r in results)
     n_total = len(results)
     n_errors = sum(1 for r in results if "error" in r)
-    print(f"\n=== FINAL: {n_correct}/{n_total} correct ({100 * n_correct / n_total:.1f}%), {n_errors} errors ===")
+    n_pos_correct = sum(r["correct"] for r in results if r["category"] == "positive")
+    n_neg_correct = sum(r["correct"] for r in results if r["category"] == "negative")
+
+    print(f"\n=== POSITIVES: {n_pos_correct}/{N_POSITIVE_EVAL} ({100 * n_pos_correct / N_POSITIVE_EVAL:.0f}%) ===")
+    print(f"=== NEGATIVES: {n_neg_correct}/{N_NEGATIVE_EVAL} ({100 * n_neg_correct / N_NEGATIVE_EVAL:.0f}%) ===")
+    print(f"=== FINAL: {n_correct}/{n_total} correct ({100 * n_correct / n_total:.1f}%), {n_errors} errors ===")
 
     return results
 
@@ -139,6 +149,6 @@ def run_full_evaluation():
 @app.local_entrypoint()
 def main():
     results = run_full_evaluation.remote()
-    with open("eval_results_v3.json", "w") as f:
+    with open(RESULTS_PATH, "w") as f:
         json.dump(results, f, indent=2)
-    print(f"\nSaved {len(results)} results to eval_results_v3.json")
+    print(f"\nSaved {len(results)} results to {RESULTS_PATH}")

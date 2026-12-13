@@ -34,7 +34,7 @@ image = (
     .add_local_python_source("src")
 )
 
-adapter_volume = modal.Volume.from_name("code-review-adapter-v3", create_if_missing=False)
+adapter_volume = modal.Volume.from_name("code-review-adapter-v4", create_if_missing=False)
 chroma_volume = modal.Volume.from_name("code-review-chroma", create_if_missing=True)
 
 ADAPTER_DIR = "/adapter"
@@ -90,7 +90,7 @@ class CodeReviewService:
                 "Fine-tuned Qwen2.5-Coder-3B (QLoRA) reviewing Python code diffs, "
                 "grounded in PEP 8 and OWASP Top 10 guidelines via retrieval."
             ),
-            version="1.1",
+            version="2.0",
         )
 
         @web_app.post("/review", response_model=ReviewResponse)

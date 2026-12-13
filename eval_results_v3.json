@@ -574,7 +574,7 @@
     "category": "positive",
     "file_path": "guidance_programs/fewshot_cot_as_conversation_ensemble.py",
     "expected_comment": "As we discussed yesterday @Harsha-Nori , the `guidance` program is just Python, so we can sneak things like this in :-)",
-    "review_text": "",
+    "review_text": "dict[str, Any],\n+) -> str:\n+    \"\"\"Run a single call to Guidance.\"\"\"\n+    output = few_shot_cot_multiple_choice(\n+        lm=lm,\n+        question=input[COT_KEY][\"question\"],\n+        choices=input[COT_KEY][\"choices\"],\n+        fewshot_examples=common[\"examples\"],\n+        permutation=input[COT_KEY][\"permutation\"],\n+    )\n+    return output[ANSWER_KEY]",
     "structured": {
       "issues": []
     },
@@ -849,7 +849,7 @@
     "category": "positive",
     "file_path": "conanfile.py",
     "expected_comment": "Please do specify `cmake_target_name` similar to\r\nhttps://github.com/conan-io/conan-center-index/blob/master/recipes/catch2/3.x.x/conanfile.py#L168\r\n\r\nThat way you would be able to correctly use `Catch2::Catch2WithMain` target instead of the lowercase. ",
-    "review_text": "",
+    "review_text": "[\"catch2base\"].builddirs.append(\"lib/cmake/Catch2\")\n+            # Catch2WithMain\n+            self.cpp_info.components[\"catch2main\"].names[\"cmake_find_package\"] = \"Catch2WithMain\"\n+            self.cpp_info.components[\"catch2main\"].names[\"cmake_find_package_multi\"] = \"Catch2WithMain\"\n+            self.cpp_info.components[\"catch2main\"].names[\"pkg_config\"] = \"Catch2WithMain\"\n+            self.cpp_info.components[\"catch2main\"].libs = [\"Catch2Main\" + lib_suffix]\n+            self.cpp_info.components[\"catch2main\"].requires = [\"catch2base\"]\n+        elif conan_version >= scm.Version(\"2.0.0\"):\n+            self.cpp_info.names[\"cmake_find_package\"] = \"Catch2::Catch2\"\n+            self.cpp_info.names[\"cmake_find_package_multi\"] = \"Catch2::Catch2\"\n+            #",
     "structured": {
       "issues": []
     },
