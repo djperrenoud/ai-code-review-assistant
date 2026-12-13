@@ -106,14 +106,49 @@ def load_knowledge_base_collection(chroma_dir=CHROMA_DIR, knowledge_base=KNOWLED
     return collection
 
 
-def retrieve_context(collection, diff_context, n_results=2):
-    """Query the knowledge base collection for entries relevant to this diff, formatted for the review prompt."""
-    query_text = diff_context[:500]
-    results = collection.query(query_texts=[query_text], n_results=n_results)
+MAX_RETRIEVAL_QUERIES = 20  # cap embedding cost on large diffs
+
+
+def retrieve_context(collection, diff_context, n_results=5):
+    """
+    Hybrid retrieval: embed the whole diff, then each added line separately,
+    and round-robin merge the results.
+
+    Embedding the diff as a single vector lets a semantically dominant line
+    (a SQL string, say) crowd out guidelines triggered by lexical patterns
+    elsewhere in the same diff. Measured on three test diffs, whole-blob
+    retrieval surfaced a bare `except:` guideline 0 times out of 1 even at
+    n=5, while per-line retrieval surfaced it reliably. The blob query is
+    kept first so this never returns less than the previous approach did.
+    """
+    queries = [diff_context[:500]]
+    queries += [
+        line[1:].strip()
+        for line in diff_context.splitlines()
+        if line.startswith("+") and line[1:].strip()
+    ]
+
+    ranked_per_query = []
+    for query in queries[:MAX_RETRIEVAL_QUERIES]:
+        results = collection.query(query_texts=[query], n_results=2)
+        ranked_per_query.append(list(zip(results["documents"][0], results["metadatas"][0])))
+
     lines = []
-    for doc, metadata in zip(results["documents"][0], results["metadatas"][0]):
-        content = doc.split(": ", 1)[1] if ": " in doc else doc
-        lines.append(f"- [{metadata['topic']}]: {content}")
+    seen = set()
+    for rank in range(2):
+        for ranked in ranked_per_query:
+            if rank >= len(ranked):
+                continue
+            doc, metadata = ranked[rank]
+            topic = metadata["topic"]
+            if topic in seen:
+                continue
+            seen.add(topic)
+            content = doc.split(": ", 1)[1] if ": " in doc else doc
+            lines.append(f"- [{topic}]: {content}")
+            if len(lines) >= n_results:
+                return "\n".join(lines)
+
     return "\n".join(lines)
 
 

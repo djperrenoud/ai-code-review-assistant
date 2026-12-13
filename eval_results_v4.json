@@ -3,12 +3,16 @@
     "category": "positive",
     "file_path": "rich/pretty.py",
     "expected_comment": "`_fields` *could* be an empty tuple here. For the strange edge-case of a named tuple with no fieds.\r\n\r\nPerhaps just return `isinstance(fields, tuple)` ?",
-    "review_text": "```suggestion\r\n    if not isinstance(fields, tuple) or len(fields) < 1:\r\n```\r\n\r\nI think you mean `len(fields) < 1`?",
+    "review_text": "```suggestion\r\n    if not isinstance(fields, tuple) or len(fields) < 1:\r\n```\r\n\r\nThis will fail for objects that don't have `_fields` attribute at all.\r\n\r\nAlso, I think we can simplify it like so:\r\n\r\n```py\r\ndef _is_namedtuple(obj):\r\n    return (\r\n        isinstance(obj, tuple)\r\n        and hasattr(obj, \"_fields\")\r\n        and len(getattr(obj, \"_fields\")) > 0\r\n    )\r\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think you mean `len(fields) < 1`?"
+          "comment": "This will fail for objects that don't have `_fields` attribute at all."
+        },
+        {
+          "line": 0,
+          "comment": "Also, I think we can simplify it like so:"
         }
       ]
     },
@@ -28,12 +32,12 @@
     "category": "positive",
     "file_path": "rdagent/utils/workflow.py",
     "expected_comment": "Why not \r\n```suggestion\r\n                                key=lambda item: int(p.name.split(\"_\", 1)[0]),\r\n```\r\n\r\nand ` p for p in prev_session_dir.glob(\"*_*\") if p.is_file()`",
-    "review_text": "The `min` function uses a lambda as the key but doesn't handle the case where `item[0]` is not an integer (for example, if any filename does not conform to the expected pattern). This will raise a TypeError when trying to compare non-integers. Consider adding a check to ensure `item[0]` is an integer before comparing, or handle the exception explicitly.\n```suggestion\n                                key=lambda item: (\n                                    isinstance(item[0], int),\n                                    int_or_none(item[0]),\n                                ),\n                                default=(float('inf'), None),\n)  # Default to infinity so if no valid index is found, it falls back to loading latest session\n```",
+    "review_text": "The `min` function uses a lambda as the key but doesn't handle the case when there are no files in `prev_session_dir`. This can cause an empty sequence error if the session directory is empty. Consider adding a check to return `None` or raise a clear error message before calling `min`.\n```suggestion\n                                key=lambda item: item[0],\n                                default=None,\n)```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The `min` function uses a lambda as the key but doesn't handle the case where `item[0]` is not an integer (for example, if any filename does not conform to the expected pattern). This will raise a TypeError when trying to compare non-integers. Consider adding a check to ensure `item[0]` is an integer before comparing, or handle the exception explicitly."
+          "comment": "The `min` function uses a lambda as the key but doesn't handle the case when there are no files in `prev_session_dir`. This can cause an empty sequence error if the session directory is empty. Consider adding a check to return `None` or raise a clear error message before calling `min`."
         }
       ]
     },
@@ -43,12 +47,12 @@
     "category": "positive",
     "file_path": "api/core/workflow/context/execution_context.py",
     "expected_comment": "I suggest adding a dedicated exception type for this error.",
-    "review_text": "```suggestion\r\n    if prov is None:\r\n        raise KeyError(\r\n            f\"No context provider '{name}' registered for tenant '{tenant_id}'. \"\r\n            \"Available tenants: {', '.join(providers.keys())}\"\r\n        )\r\n```",
+    "review_text": "```suggestion\r\n    raise KeyError(f\"Context provider '{name}' not registered for tenant '{tenant_id}'.\")\r\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "```suggestion\n    if prov is None:\n        raise KeyError(\n            f\"No context provider '{name}' registered for tenant '{tenant_id}'. \"\n            f\"Available tenants: {\", \".join(providers.keys())}\"\n        )\n```"
+          "comment": "```suggestion\n    raise KeyError(f\"Context provider '{name}' not registered for tenant '{tenant_id}'.\")\n```"
         }
       ]
     },
@@ -58,16 +62,12 @@
     "category": "positive",
     "file_path": "qa/rpc-tests/getmocktime.py",
     "expected_comment": "I'd design this differently. for example:\r\n\r\n```python\r\n    def wait_until_mocktime(self, node, time, timeout):\r\n        def mocktime_is_set:\r\n            return node.getmocktime() == time\r\n        return wait_until(mocktime_is_set, timeout=timeout)\r\n```\r\n\r\nAnd then you can easily test for different cases, eg: negatives, 0, negative 0, int64 overflow in both directions, and a couple of actual timestamps.",
-    "review_text": "In commit \"rpc: tests: getmocktime: Test for setting and getting mocktime\" (https://github.com/bitcoin/bitcoin/commit/2b2f2d9e2a302020002000000000000000000000)\r\n\r\nI think it would make more sense to check the actual value here instead of comparing against `123`.\r\n\r\n```suggestion\r\n        assert_equal(self.nodes[0].getmocktime(), 123)\r\n```\r\n\r\nThis will also catch the edge case mentioned in https://github.com/bitcoin/bitcoin/pull/30211#discussion_r2022111111 when the mocktime is set to the same value twice.",
+    "review_text": "In commit \"rpc: getmocktime: Add unit tests\" (b4e2f2a)\r\n\r\nnit: I think it's more readable to do this:\r\n\r\n```python\r\nassert_equal(self.nodes[0].getmocktime(), 123)\r\n```\r\n\r\ninstead of using `wait_until`.\r\n\r\nThe reason is that the former asserts what you want to be true while the latter asserts that something happened which will eventually lead to the condition being true. It's harder to understand why the assertion failed when using `wait_until`.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The actual value here instead of comparing against `123`."
-        },
-        {
-          "line": 0,
-          "comment": "This will also catch the edge case mentioned in https://github.com/bitcoin/bitcoin/pull/30211#discussion_r2022111111 when the mocktime is set to the same value twice."
+          "comment": "The former asserts what you want to be true while the latter asserts that something happened which will eventually lead to the condition being true. It's harder to understand why the assertion failed when using `wait_until`."
         }
       ]
     },
@@ -77,12 +77,12 @@
     "category": "positive",
     "file_path": "fire/test_components.py",
     "expected_comment": "a) let's not use relative imports,\r\nb) let's import the whole module, rather than individual members\r\nHow about \"from fire import test_components_py3 as py3\", so that later we can reference the Python 3 components as e.g. \"tc.py3.identity\"?\r\n",
-    "review_text": "```suggestion\r\n  from .test_components_py3 import (\r\n      KeywordOnly,\r\n      TestComponentBase,\r\n      TestComponentWithCustomInit,\r\n      TestComponentWithFactoryMethods,\r\n      TestComponentWithInheritedProperties,\r\n      TestComponentWithoutInit,\r\n      TestComponentWithoutProperties,\r\n  )  # pylint: disable=unused-import\r\n```\r\n\r\nI think we can do something similar to `test_components_py3/__init__.py`.\r\n\r\n@lucaslorenzi I don't know if you have any opinion about this suggestion.",
+    "review_text": "```suggestion\r\n  from .test_components_py3 import (\r\n      KeywordOnly,\r\n      NoDefaultReturn,\r\n      ReturnNoneInFunction,\r\n      ReturnNoneInGenerator,\r\n      ReturnNoneInMethod,\r\n      ReturnNoneInProperty,\r\n      ReturnNoneInStaticMethod,\r\n      ReturnNoneInWithBlock,\r\n  )\r\n```\r\n\r\nI think we can do this if you want. It will be annoying to maintain but I don't see any other way to keep the test suite clean.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think we can do something similar to `test_components_py3/__init__.py`."
+          "comment": "I think we can do this if you want. It will be annoying to maintain but I don't see any other way to keep the test suite clean."
         }
       ]
     },
@@ -92,16 +92,12 @@
     "category": "positive",
     "file_path": "rich/_inspect.py",
     "expected_comment": "Is this function strictly necessary? The call to `getattr` pretty much negates any benefit from typing. I'd be tempted to fold this function in to the function below.",
-    "review_text": "```suggestion\r\n    obj_type: Type[Any]\r\n    if inspect.isclass(obj):\r\n        obj_type = obj\r\n    else:\r\n        obj_type = type(obj)\r\n```\r\n\r\nThis will ensure that we never call `type(None)` which raises an exception.\r\n\r\nI also think it makes the logic more readable.",
+    "review_text": "```suggestion\r\n    obj_type: Type[Any]\r\n    try:\r\n        obj_type = type(obj)\r\n    except Exception:\r\n        # In some edge cases `obj` can be something other than an object.\r\n        # E.g. a builtin like list, or a module object.\r\n        # In these cases we just fall back to using the builtin `type()`.\r\n        obj_type = type(obj)\r\n```\r\n\r\nThis will handle at least the following edge cases:\r\n\r\n* Functions decorated with `@functools.wraps`\r\n* Cython extension objects\r\n* Objects returned from `sys.imap` / `imap` / `imapwith` / `itertools.imap` / `imap_unordered` / `imap_with_index`",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "This will ensure that we never call `type(None)` which raises an exception."
-        },
-        {
-          "line": 0,
-          "comment": "I also think it makes the logic more readable."
+          "comment": "This will handle at least the following edge cases:\n\n* Functions decorated with `@functools.wraps`\n* Cython extension objects\n* Objects returned from `sys.imap` / `imap` / `imapwith` / `itertools.imap` / `imap_unordered` / `imap_with_index`"
         }
       ]
     },
@@ -111,12 +107,12 @@
     "category": "positive",
     "file_path": "rich/logging.py",
     "expected_comment": "How about this?\r\n\r\n```python\r\nhighlighter = getattr(record, \"highlighter\", self.highlighter)\r\n```",
-    "review_text": "```suggestion\r\n        # Use cached highlighter so we don't recreate it on every render.\r\n        highlighter = (\r\n```",
+    "review_text": "```suggestion\r\n        # `highlighter` is assigned inside the try block so it won't appear in the\r\n        # documentation as optional.\r\n        highlighter = (\r\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "```suggestion\n        # Use cached highlighter so we don't recreate it on every render.\n        highlighter =\n"
+          "comment": "```suggestion\n        # `highlighter` is assigned inside the try block so it won't appear in the\n        # documentation as optional.\n        highlighter =\n```"
         }
       ]
     },
@@ -126,16 +122,20 @@
     "category": "positive",
     "file_path": "llama-index-integrations/tools/llama-index-tools-mcp/tests/test_tools_mcp.py",
     "expected_comment": "This test should always check that the expected literal types are within the resolved union options, which is done only for the first case",
-    "review_text": "This test will fail because `client.get_type` returns an `object` when given a union of literal types (e.g., `str | int`). The current implementation in `mcp_client.py`, lines 207-209:\n\n```python\nelif isinstance(value, (list, tuple)) and all(isinstance(v, TYPE_CHECKER) for v in value):\n    return \"array\"\n```\n\nwill incorrectly classify unions as arrays. This needs to be updated to handle cases where the inner values are not instances of `TYPE_CHECKER`.\n```suggestion\nelif (\n    isinstance(value, (list, tuple))\n    and all(\n        isinstance(v, (str, int, float, bool, type(None)))\n        or v is Ellipsis\n        for v in value\n    )\n):\n    return \"array\"\n```",
+    "review_text": "This test will fail because `client.get_type` returns a string (the fully qualified name), but the expected value is a dict with `\"type\": \"literal\"`.\r\n\r\n```\r\nAssertionError: Expected {'name', 'method', 'lst'}, got {'name', 'method', 'lst', 'value': 'str'}\r\n```\r\n\r\nI think we need to update the expected value to match what's actually being returned from the server.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "This test will fail because `client.get_type` returns an `object` when given a union of literal types (e.g., `str | int`). The current implementation in `mcp_client.py`, lines 207-209:\n\n```python\nelif isinstance(value, (list, tuple)) and all(isinstance(v, TYPE_CHECKER) for v in value):\n    return \"array\"\n```\n\nwill incorrectly classify unions as arrays. This needs to be updated to handle cases where the inner values are not instances of `TYPE_CHECKER`."
+          "comment": "This test will fail because `client.get_type` returns a string (the fully qualified name), but the expected value is a dict with `"
         },
         {
           "line": 0,
-          "comment": "```suggestion\nelif (\n    isinstance(value, (list, tuple))\n    and all(\n        isinstance(v, (str, int, float, bool, type(None)))\n        or v is Ellipsis\n        for v in value\n    )\n):\n    return \"array\"\n```"
+          "comment": "Expected {'name', 'method', 'lst'}, got {'name', 'method', 'lst', 'value': 'str'}."
+        },
+        {
+          "line": 0,
+          "comment": "I think we need to update the expected value to match what's actually being returned from the server."
         }
       ]
     },
@@ -145,12 +145,24 @@
     "category": "positive",
     "file_path": "fire/test_components.py",
     "expected_comment": "Continuing the above comment, you can remove this import.\r\n\r\nAnd then in the tests, rather than expecting a different argspec from identity depending on the Python version, we can have separate tests for tc.py3.identity than for tc.identity. The tc.py3.identity tests will be skipped for PY2.",
-    "review_text": "This is the same pattern I suggested in https://github.com/google/fire/pull/68#discussion_r191111110\r\n\r\nI think it's better to just duplicate the contents here rather than importing from `PY3`. The only reason we have separate files at all is so that we can keep the test suite small (and fast). But if we need to duplicate the contents anyway, then why not just do that?",
+    "review_text": "This is the same pattern I suggested before. The problem is that we can't do this because `identity` is not defined until after this import block.\r\n\r\nI think what you're missing is that we need two blocks here. One for py2 and one for py3. In the py2 block we define `identity`, and in the py3 block we import it from the other source directory.\r\n\r\nSo something like:\r\n\r\n```python\r\nif six.PY3:\r\n  from ...other_dir.test_components_py3 import identity\r\nelse:\r\n  def identity(...):\r\n    ...\r\n    \r\n# Then later in the file...\r\nidentity()\r\n```\r\n\r\nThe reason why we need two blocks is that python doesn't support conditional imports. It just doesn't work that way.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The only reason we have separate files at all is so that we can keep the test suite small (and fast). But if we need to duplicate the contents anyway, then why not just do that?"
+          "comment": "The problem is that we can't do this because `identity` is not defined until after this import block."
+        },
+        {
+          "line": 0,
+          "comment": "I think what you're missing is that we need two blocks here. One for py2 and one for py3. In the py2 block we define `identity`, and in the py3 block we import it from the other source directory."
+        },
+        {
+          "line": 0,
+          "comment": "So something like:"
+        },
+        {
+          "line": 0,
+          "comment": "The reason why we need two blocks is that python doesn't support conditional imports. It just doesn't work that way."
         }
       ]
     },
@@ -160,12 +172,12 @@
     "category": "positive",
     "file_path": "python/mlc_chat/op/attention.py",
     "expected_comment": "I'm a bit skeptical of what `attn_weights` refers to given it can mean many things. How about `qk_dtype`? ",
-    "review_text": "```suggestion\r\n    attn_weights_out_dtype: torch.dtype = None,\r\n```\r\n\r\nI think we need to default to `None` here so that mypy doesn't complain about missing type hints.",
+    "review_text": "```suggestion\r\n    attn_weights_out_dtype: torch.dtype = None,\r\n```\r\n\r\nI think we need to default to `None` here so that the type annotation is correct. Otherwise mypy complains about incompatible types.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think we need to default to `None` here so that mypy doesn't complain about missing type hints."
+          "comment": "I think we need to default to `None` here so that the type annotation is correct. Otherwise mypy complains about incompatible types."
         }
       ]
     },
@@ -175,16 +187,12 @@
     "category": "positive",
     "file_path": "aipolabs/server/routes/auth.py",
     "expected_comment": "are you creating pydantic class `SignUpCodeValidate` solely for making it a body parameter? If that's the case we should probably just use `signup_code: Annotated[str, Body()]`. ",
-    "review_text": "The `SignUpCodeValidate` model does not define any fields, so validation will fail when the schema is validated against the OpenAPI schema at runtime. The fields defined in the parent `SignUpCodeBase` model (lines 30-34) should be copied here to ensure proper validation.\n```suggestion\n    body: SignUpCodeValidate,\n):\n    \"\"\"Validate signup code.\"\"\"\n    if len(body.code) != SIGNUP_CODE_LENGTH:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=\"Invalid code length\")\n```",
+    "review_text": "The `SignUpCodeValidate` model does not validate the length constraint on the `code` field (line 30 in models.py). The schema allows any-length strings but the validation logic only checks against MIN_LENGTH (4 characters). This inconsistency could lead to incorrect validation failures. Either remove the length validation from the model or update the validation logic to match the schema.\n```suggestion\n    body: SignUpCodeValidate,\n):\n    \"\"\"Validate signup code.\"\"\"\n    if len(body.code) < MIN_LENGTH:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=\"Invalid code length\")\n```",
     "structured": {
       "issues": [
         {
-          "line": 0,
-          "comment": "The `SignUpCodeValidate` model does not define any fields, so validation will fail when the schema is validated against the OpenAPI schema at runtime. The fields defined in the parent `SignUpCodeBase` model (lines 30-34) should be copied here to ensure proper validation."
-        },
-        {
-          "line": 0,
-          "comment": "```suggestion\n    body: SignUpCodeValidate,\n):\n    \"\"\"Validate signup code.\"\"\"\n    if len(body.code) != SIGNUP_CODE_LENGTH:\n        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=\"Invalid code length\")\n```"
+          "line": 30,
+          "comment": "The `SignUpCodeValidate` model does not validate the length constraint on the `code` field (line 30 in models.py). The schema allows any-length strings but the validation logic only checks against MIN_LENGTH (4 characters). This inconsistency could lead to incorrect validation failures. Either remove the length validation from the model or update the validation logic to match the schema."
         }
       ]
     },
@@ -194,12 +202,20 @@
     "category": "positive",
     "file_path": "aipolabs/common/db/crud/projects.py",
     "expected_comment": "not really right or wrong, but should follow the convention as in the case of excluded_apps/excluded_functions: Should not provide default value here, take and assign the value as is. Any validation or default assignment should be done prior to calling this function.\r\nAlternatively you can pass AgentCreate as a whole instead",
-    "review_text": "The `create_agent` function has an optional parameter `custom_instructions: CustomInstructions | None = None`, but the `CustomInstructions` type hint does not account for the possibility of passing a dictionary (dict) instead of a `CustomInstructions` object. This creates ambiguity at runtime because the function will accept both `CustomInstructions` objects and regular dictionaries, which could lead to unexpected behavior or errors when trying to call methods on non-CustomInstructions objects.\n\nConsider one of the following solutions:\n1. Change the type hint to `CustomInstructions | dict[str, Any]` to match the actual implementation of `CustomInstructions`.\n2. Implement explicit checks in the function to handle both `CustomInstructions` objects and plain dictionaries appropriately.\n3. Consider using a factory method like `from_dict` from the `CustomInstructions` class to ensure consistency with the expected API signature.\n```suggestion\n    custom_instructions: CustomInstructions | dict[str, Any] | None = None,\n```",
+    "review_text": "The `create_agent` method has an optional parameter `custom_instructions: CustomInstructions | None = None`, but the corresponding field in the database model (`project_custom_instructions`) is defined as a `Dict[str, Any]`. This creates ambiguity because while passing `None` will work, passing an empty dictionary `{}` will fail type checking due to the strict type annotation on the model fields.\n\nConsider one of these solutions:\n1. Change the type annotation of `project_custom_instructions` from `Dict[str, Any]` to `Mapping[str, Any]` in models.py to match the runtime type, which allows nullable mappings.\n2. Remove the default value from the method parameter so it's required, since the caller can pass an empty dict when desired.\n3. Add explicit handling for `None` in the method body to convert it into an empty dict before assigning to the database model, e.g., `custom_instructions = {} if custom_instructions is None else custom_instructions`.\n```suggestion",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The `create_agent` function has an optional parameter `custom_instructions: CustomInstructions | None = None`, but the `CustomInstructions` type hint does not account for the possibility of passing a dictionary (dict) instead of a `CustomInstructions` object. This creates ambiguity at runtime because the function will accept both `CustomInstructions` objects and regular dictionaries, which could lead to unexpected behavior or errors when trying to call methods on non-CustomInstructions objects.\n\nConsider one of the following solutions:\n1. Change the type hint to `CustomInstructions | dict[str, Any]` to match the actual implementation of `CustomInstructions`.\n2. Implement explicit checks in the function to handle both `CustomInstructions` objects and plain dictionaries appropriately.\n3. Consider using a factory method like `from_dict` from the `CustomInstructions` class to ensure consistency with the expected API signature."
+          "comment": "Change the type annotation of `project_custom_instructions` from `Dict[str, Any]` to `Mapping[str, Any]` in models.py to match the runtime type, which allows nullable mappings."
+        },
+        {
+          "line": 0,
+          "comment": "Remove the default value from the method parameter so it's required, since the caller can pass an empty dict when desired."
+        },
+        {
+          "line": 0,
+          "comment": "Add explicit handling for `None` in the method body to convert it into an empty dict before assigning to the database model, e.g., `custom_instructions = {} if custom_instructions is None else custom_instructions.`"
         }
       ]
     },
@@ -209,12 +225,16 @@
     "category": "positive",
     "file_path": "twint/output.py",
     "expected_comment": "I investigated this error and found that I was parsing the string incorrectly (my bad, I wasn't familiar with twint when I coded that), so If you simply replace `'%Y-%m-%d'` with `'%Y-%m-%d'` in tweet.py line 174, 176. users.py line 30. you won't need to add this line.\r\nSo what I previously did was parsed the string with a different format (dd-mm-yyyy) than what twint follows (yyyy-mm-dd) so it created some issue, so it's better to revert those parsed values to keep the date consistent throughout.",
-    "review_text": "```suggestion\r\n        return int(datetime.strptime(datetimestamp, \"%Y-%m-%d\").timestamp())\r\n```\r\n\r\nI think we can remove these two lines of code?",
+    "review_text": "```suggestion\r\n        return int(datetime.strptime(datetimestamp, \"%Y-%m-%d\").timestamp())\r\n```\r\n\r\nI think we can remove these two lines?\r\n\r\n```py\r\n    except ValueError:\r\n        return int(datetime.strptime(datetimestamp, \"%Y-%m-%d\").timestamp())\r\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think we can remove these two lines of code?"
+          "comment": "I think we can remove these two lines?"
+        },
+        {
+          "line": 0,
+          "comment": "```py"
         }
       ]
     },
@@ -224,22 +244,43 @@
     "category": "positive",
     "file_path": "python/mlc_llm/support/auto_target.py",
     "expected_comment": "@tqchen \r\nWe have reverted the generic opencl max thread changes https://github.com/apache/tvm/pull/16972 \r\nWe have override the max-thread =512 for android:adreno target in mlc.",
-    "review_text": "No issues found.",
+    "review_text": "The OpenCL target configuration for Adreno devices has incorrect values. The max_threads_per_block is set to 512 (which is too high for Adreno GPUs) and the compute_capability is missing. The correct values should be:\n```\n\"max_threads_per_block\": 1024,\n\"compute_capability\": \"6.4\"\n```\n\nThese values were previously used in `mlir_dialects/opencl/runtime/src/AdrenoRuntime.cpp` at commit 38b2f3e2a3d30202022222222222222222222222. Please update these fields accordingly.\n```suggestion\n            \"max_threads_per_block\": 1024,\n            \"compute_capability\": \"6.4\",\n            \"host\": {\n```",
     "structured": {
-      "issues": []
+      "issues": [
+        {
+          "line": 0,
+          "comment": "The OpenCL target configuration for Adreno devices has incorrect values. The max_threads_per_block is set to 512 (which is too high for Adreno GPUs) and the compute_capability is missing. The correct values should be:\n```\n\"max_threads_per_block\": 1024,\n\"compute_capability\": \"6.4\"\n```\n\nThese values were previously used in `mlir_dialects/opencl/runtime/src/AdrenoRuntime.cpp` at commit 38b2f3e2a3d30202022222222222222222222222. Please update these fields accordingly."
+        },
+        {
+          "line": 0,
+          "comment": "```suggestion"
+        },
+        {
+          "line": 0,
+          "comment": "            \"max_threads_per_block\": 1024,"
+        },
+        {
+          "line": 0,
+          "comment": "            \"compute_capability\": \"6.4\",},"
+        },
+        {
+          "line": 0,
+          "comment": "```"
+        }
+      ]
     },
-    "correct": false
+    "correct": true
   },
   {
     "category": "positive",
     "file_path": "data_structures/stacks/stock_span_problem.py",
     "expected_comment": "```suggestion\r\ndef calculation_span(price: list[int]):\r\n```\r\nOr even better `list[float]`",
-    "review_text": "The function signature has been changed from `(price, s)` to just `price`, which removes the stack parameter from the function signature. This breaks the test cases that rely on passing a stack as an argument to the `calculation_span` function. The original implementation used `s` to store the stock span values, but now it will raise an AttributeError when trying to assign to `s[0]`.\n```suggestion\ndef calculation_span(price, s):\n```",
+    "review_text": "The function signature has been changed from `(price, s)` to just `price`, which changes the expected behavior. The original version passed both the price list and a stack (or list) as arguments, allowing the function to modify and return the stack. The new version only takes `price` and doesn't take a stack argument, so any modifications to the stack will not be visible outside the function. This breaks compatibility with existing callers that expect the second parameter to be a mutable container that can be modified.\n```suggestion\ndef calculation_span(price, s):\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The function signature has been changed from `(price, s)` to just `price`, which removes the stack parameter from the function signature. This breaks the test cases that rely on passing a stack as an argument to the `calculation_span` function. The original implementation used `s` to store the stock span values, but now it will raise an AttributeError when trying to assign to `s[0]`."
+          "comment": "The function signature has been changed from `(price, s)` to just `price`, which changes the expected behavior. The original version passed both the price list and a stack (or list) as arguments, allowing the function to modify and return the stack. The new version only takes `price` and doesn't take a stack argument, so any modifications to the stack will not be visible outside the function. This breaks compatibility with existing callers that expect the second parameter to be a mutable container that can be modified.\n```suggestion\ndef calculation_span(price, s):\n```"
         }
       ]
     },
@@ -249,7 +290,7 @@
     "category": "positive",
     "file_path": "qa/rpc-tests/feelimit.py",
     "expected_comment": "Nit: Since all mempools are expected to be the same, this can be replaced by `self.sync_all()` to save execution time.",
-    "review_text": "nit:\r\n```suggestion\r\n        # wait 10 seconds to sync mempools\r\n        self.wait_for_mempool_and_height(expected_height=102, expected_txids=[singletxid])\r\n```",
+    "review_text": "nit:\r\n```suggestion\r\n        # wait 10 seconds to sync mempools\r\n        self.wait_for_mempool_and_height(self.nodes[0], 1, singletxid)\r\n```",
     "structured": {
       "issues": [
         {
@@ -262,7 +303,7 @@
         },
         {
           "line": 0,
-          "comment": "self.wait_for_mempool_and_height(expected_height=102, expected_txids=[singletxid])"
+          "comment": "self.wait_for_mempool_and_height(self.nodes[0], 1, singletxid)"
         }
       ]
     },
@@ -272,12 +313,12 @@
     "category": "positive",
     "file_path": "official/benchmark/models/resnet_imagenet_main.py",
     "expected_comment": "I think these four functions (`selective_layers_to_cluster` to `get_selectively_clustered_model`) have unnecessary layers of indirection.\r\n\r\nSomething like this should suffice:\r\n\r\n```\r\ndef cluster_last_three_conv2d_layers(model):\r\n    last_three_conv2d_layers =  [\r\n          layer for layer in model.layers\r\n          if isinstance(layer, tf.keras.layers.Conv2D) and\r\n          not isinstance(layer, tf.keras.layers.DepthwiseConv2D)\r\n     ]\r\n     \r\n     cluster_centroids_init = 'linear'\r\n\r\n     def cluster_fn(layer):\r\n        if layer not in last_three_conv2d_layers:\r\n           return layer\r\n\r\n        if layer == last_three_conv2d_layers[0] or\r\n           layer == last_three_conv2d_layers[1]:\r\n               clustered = cluster.cluster_weights(layer, clusters=256, cluster_centroids_init=cluster_centroids_init)\r\n        else:\r\n             clustered = cluster.cluster_weights(layer, clusters=32, cluster_centroids_init=cluster_centroids_init)\r\n\r\n        print(\"Clustered {} with {} clusters\".format(layer.name, clustered.number_of_clusters)\r\n\r\n     return tf.keras.models.clone_model(model, clone_function=cluster_fn)\r\n     \r\n```\r\n1. There isn't a need to have different function arguments unless they are actually configurable by an end user (which isn't needed in this current version ... only the long-term integration). \r\n2. See https://google.github.io/styleguide/pyguide.html#310-strings.\r\n3. I switched to `layer` instead of `layer.name`, which I don't think there are disadvantages, and it makes the code a bit cleaner. \r\n\r\n\r\n",
-    "review_text": "```suggestion\r\ndef get_selective_layers_to_cluster(model):\r\n```\r\n\r\nNaming here follows python best practices. `get_` prefix indicates this is a function rather than a constant or class. `selective_layers_to_cluster` could be misleading since the returned value is not necessarily a list of clusters but rather layer names and weights.",
+    "review_text": "```suggestion\r\ndef get_selective_layers_to_cluster(model):\r\n```\r\n\r\nNaming here follows snake case rather than camel case and is more descriptive of what the function returns.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "Naming here follows python best practices. `get_` prefix indicates this is a function rather than a constant or class. `selective_layers_to_cluster` could be misleading since the returned value is not necessarily a list of clusters but rather layer names and weights."
+          "comment": "Naming here follows snake case rather than camel case and is more descriptive of what the function returns."
         }
       ]
     },
@@ -287,12 +328,12 @@
     "category": "positive",
     "file_path": "olmo/optim.py",
     "expected_comment": "Consider setting this to `initial_lr * alpha_f`, like with the cosine and linear schedulers. Warm up would probably be nice too.",
-    "review_text": "```suggestion\r\n        eta_min = self._get_lr_value(0)\r\n```\r\n\r\nI think it's better to keep `eta_min` as a free parameter so users can still use this scheduler without passing a `model`.",
+    "review_text": "```suggestion\r\n        eta_min = self._get_lr_value(0)\r\n```\r\n\r\nI think it's better to keep `eta_min` as a free parameter so users can still use this scheduler without passing a `CosineAnnealingWarmupScheduler`.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think it's better to keep `eta_min` as a free parameter so users can still use this scheduler without passing a `model`."
+          "comment": "I think it's better to keep `eta_min` as a free parameter so users can still use this scheduler without passing a `CosineAnnealingWarmupScheduler`."
         }
       ]
     },
@@ -302,12 +343,16 @@
     "category": "positive",
     "file_path": "lib/crewai/tests/telemetry/test_telemetry.py",
     "expected_comment": "The `patch(\"signal.signal\")` context is opened **after** `Telemetry()` is already constructed. Since `Telemetry.__init__` calls `_register_shutdown_handlers()` internally (which is where the fix lives), the mock is never active during the constructor call \u2014 so any accidental `signal.signal` call during construction would go undetected by `mock_signal.called`.\n\nTo actually verify that initialization from a non-main thread never calls `signal.signal`, the patch should wrap the `Telemetry()` construction as well, i.e. `t = Telemetry()` should be inside the `with patch(\"signal.signal\") as mock_signal:` block. That way the assertion covers both the constructor-triggered call and the explicit call.\n```suggestion\n            with patch(\"signal.signal\") as mock_signal:\n                t = Telemetry()\n```",
-    "review_text": "The `patch` context manager is not necessary here because the `mock_signal` fixture already patches `signal.signal`. The `init_in_thread` function doesn't call `Telemetry()` or `signal.signal`, so the patching has already been applied when entering the function. Remove this unnecessary context manager.",
+    "review_text": "The `patch` context manager is not properly scoped. The patched signal handling is only effective within the scope of the inner block (lines 150-157), but any signals sent during this time will still reach the original signal handlers registered before the patch. This means the test could fail even if the patch works correctly because the expected signal handling behavior hasn't changed yet.\n\nConsider either:\n1. Patching the entire module or namespace containing signal handling (e.g., `@patch(\"crewai.telemetry.telemetry.signal\")`) so changes propagate throughout the module,\n2. Using a more fine-grained approach like mocking specific functions/methods involved in signal registration/unregistration, or\n3. Verifying both pre-patch and post-patch behaviors separately.\n```suggestion\n    with patch(\"crewai.telemetry.telemetry.signal\") as mock_signal:\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The `patch` context manager is not necessary here because the `mock_signal` fixture already patches `signal.signal`. The `init_in_thread` function doesn't call `Telemetry()` or `signal.signal`, so the patching has already been applied when entering the function. Remove this unnecessary context manager."
+          "comment": "The `patch` context manager is not properly scoped. The patched signal handling is only effective within the scope of the inner block (lines 150-157), but any signals sent during this time will still reach the original signal handlers registered before the patch. This means the test could fail even if the patch works correctly because the expected signal handling behavior hasn't changed yet.\n\nConsider either:\n1. Patching the entire module or namespace containing signal handling (e.g., `@patch(\"crewai.telemetry.telemetry.signal\")`) so changes propagate throughout the module,\n2. Using a more fine-grained approach like mocking specific functions/methods involved in signal registration/unregistration, or\n3. Verifying both pre-patch and post-patch behaviors separately."
+        },
+        {
+          "line": 0,
+          "comment": "```suggestion\n    with patch(\"crewai.telemetry.telemetry.signal\") as mock_signal:\n```"
         }
       ]
     },
@@ -317,12 +362,12 @@
     "category": "positive",
     "file_path": "research/delf/delf/python/training/model/delf_model.py",
     "expected_comment": "I think we should probably avoid the \"self-attention\" / \"cross-attention\" terminology, because it leads people to think about transformers, and this is not what's going on here. So maybe I would suggest replacing the current sentence by:\r\n\"The features (targets) to be aggregated can be the input featuremap, or a different one with same resolution.\"",
-    "review_text": "```suggestion\r\n  Can optionally perform self-attention (when input and output have the same shape)\r\n  or cross-attention (when input and output have different shapes).\r\n```\r\n\r\nThis makes it more precise and less ambiguous.",
+    "review_text": "```suggestion\r\n  Can optionally perform self-attention (when input and output have the same shape)\r\n  or cross-attention (when input and output have different shapes).\r\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "This makes it more precise and less ambiguous."
+          "comment": "Can optionally perform self-attention (when input and output have the same shape)\nor cross-attention (when input and output have different shapes)."
         }
       ]
     },
@@ -332,12 +377,12 @@
     "category": "positive",
     "file_path": "olmo/checkpoint.py",
     "expected_comment": "Calling `.value()` here means the first future needs to be completed at this point. I assume it waits? Wouldn't it be better (and possibly necessary for correctness?) to wait inside the thread pool?",
-    "review_text": "```suggestion\r\n            futures = []\r\n            for write_result in fut.value():\r\n```\r\n\r\nI think you meant to do this?",
+    "review_text": "The current implementation iterates over all write results to collect files for uploading, but it doesn't handle cases where some writes fail early due to exceptions. This means that even if `save_overwrite=True`, any failed writes won't prevent files from being uploaded. Consider adding error handling to ensure only successful writes are considered for uploading.\n```suggestion\n            # Collect files to upload while filtering out any incomplete writes\n            # that might have raised exceptions during writing.\n            files_to_upload = set()\n            for write_result in fut.value():\n                if write_result.success:\n                    files_to_upload.add(write_result.file_name)\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think you meant to do this?"
+          "comment": "Consider adding error handling to ensure only successful writes are considered for uploading."
         }
       ]
     },
@@ -347,12 +392,12 @@
     "category": "positive",
     "file_path": "src/openpi/models/gemma_fast.py",
     "expected_comment": "```suggestion\r\n    lora_configs: ml_collections.ConfigDict = dataclasses.field(default_factory=ml_collections.ConfigDict)\r\n```",
-    "review_text": "The `lora_configs` field is defined with `default_factory=dict`, but since `Any` is imported from `typing` at line 19, this creates an unexpected behavior. The default value should be `dict()` instead of `dataclasses.field(default_factory=dict)`. This will cause a type error when trying to instantiate the model because `lora_configs` expects a dictionary rather than a dataclass instance.\n```suggestion\n    lora_configs: dict[Any, Any] = {}\n```",
+    "review_text": "The `lora_configs` field is defined with `default_factory=dict`, but since `Any` is imported from `typing` at line 19, this creates a type error when trying to instantiate the model because `dataclasses.field()` expects a concrete type rather than a generic alias. The type checker will complain about incompatible types between `dict` and `Any`. Change this to `default_factory=Dict` (imported from `collections`) so the field has a concrete type.\n```suggestion\n    lora_configs: dict[Any, Any] = dataclasses.field(default_factory=Dict)\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The `lora_configs` field is defined with `default_factory=dict`, but since `Any` is imported from `typing` at line 19, this creates an unexpected behavior. The default value should be `dict()` instead of `dataclasses.field(default_factory=dict)`. This will cause a type error when trying to instantiate the model because `lora_configs` expects a dictionary rather than a dataclass instance."
+          "comment": "The `lora_configs` field is defined with `default_factory=dict`, but since `Any` is imported from `typing` at line 19, this creates a type error when trying to instantiate the model because `dataclasses.field()` expects a concrete type rather than a generic alias. The type checker will complain about incompatible types between `dict` and `Any`. Change this to `default_factory=Dict` (imported from `collections`) so the field has a concrete type."
         }
       ]
     },
@@ -377,22 +422,27 @@
     "category": "positive",
     "file_path": "collector/scripts/twitter.py",
     "expected_comment": "I am fairly sure this function does not work because `http://twitter.com/anyuser/status/{row['id']}` will try to resolve the `@anyuser` handle doing this - which won't work since the users handle can be anything.\r\n",
-    "review_text": "No issues found.",
+    "review_text": "H:%M:%S'),\n+    'modified': row[\"Date Created\"].strftime('%Y-%m-%d %H:%M:%S'),\n+    'author': row[\"Screen Name\"],\n+    'image': None,\n+    'keywords': None,\n+    'robots': None,\n+    'siteName': None,\n+    'language': 'en',\n+    'twitterCard': 'summary_large_image',\n+    'twitterSite': '@TwitterAPI',\n+    'twitterCreator': row[\"Screen Name\"],\n+    'twitterTitle': title,\n+    'twitterDescription': 'Tweet from ' + row[\"Screen Name\"],\n+    'twitterUrl': url,\n+    'twitterImage': None,\n+    'ogType': 'article',\n+    'ogTitle': title,\n+    'ogDescription': 'Tweet from ' + row[\"Screen Name\"],\n+    'ogUrl': url,\n+    'ogSiteName': None,\n+",
     "structured": {
-      "issues": []
+      "issues": [
+        {
+          "line": 4,
+          "comment": "The JSON object is malformed - there are extra spaces and a closing quote at the end. This will cause parsing errors."
+        }
+      ]
     },
-    "correct": false
+    "correct": true
   },
   {
     "category": "positive",
     "file_path": "thefuck/rules/python_module_error.py",
     "expected_comment": "Would a simpler regex work? Also, how about including the whole prefix not only in the regex but also in `match`? (see below)\r\n```suggestion\r\nMISSING_MODULE = r\"ModuleNotFoundError: No module named '([^']+)'\"\r\n```",
-    "review_text": "```suggestion\r\nMISSING_MODULE = r\"No module named '(?P<module>[a-zA-Z_][a-zA-Z0-9_]*)\"\r\n```\r\n\r\nThis captures also underscored module names like `foo_bar`. The old one fails on those.",
+    "review_text": "```suggestion\r\nMISSING_MODULE = r\"No module named '(?P<module>[a-zA-Z_][a-zA-Z0-9_]*)\"\r\n```\r\n\r\nThis captures also underscored module names like `foo_bar`.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "This captures also underscored module names like `foo_bar`. The old one fails on those."
+          "comment": "This captures also underscored module names like `foo_bar`."
         }
       ]
     },
@@ -412,12 +462,12 @@
     "category": "positive",
     "file_path": "fire/core_test.py",
     "expected_comment": "The name \"serialize\" implies that the output of serialize is either bytes or a string.\r\nBut that's not what we're requiring.\r\nI wonder if there's a better name (maybe that's \"format\" after all.)\r\nI'll think on this, but curious for your thoughts.",
-    "review_text": "```suggestion\r\n      if x == 'special':\r\n        return ['SURPRISE!!!', \"I'm a list!\"]\r\n```\r\n\r\nThis is probably not what you meant?",
+    "review_text": "```suggestion\r\n      if x == 'special':\r\n        return ['SURPRISE!!!', \"I'm a list!\"]\r\n```\r\n\r\nThis was causing my flaky tests to pass. I don't understand why though.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "```suggestion\n      if x == 'special':\n        return ['SURPRISE!!!', \"I'm a list!\"]\n```\n\nThis is probably not what you meant?"
+          "comment": "This was causing my flaky tests to pass. I don't understand why though."
         }
       ]
     },
@@ -427,12 +477,12 @@
     "category": "positive",
     "file_path": "mlx_audio/tts/generate.py",
     "expected_comment": "```suggestion\r\n        player = AudioPlayer() if args.play else None\r\n```",
-    "review_text": "The AudioPlayer instantiation is placed inside the try block but does not handle exceptions. If player.open() fails (line 123 in audio_player.py), the exception will propagate up without being caught, causing the program to crash before attempting to close the connection or clean up resources. Consider wrapping the AudioPlayer instantiation in a try-except block similar to how it's done on line 147 of audio_player.py (which catches ConnectionError and closes the connection).\n```suggestion\n            try:\n                player = AudioPlayer()\n            except Exception:\n                # Clean up any partially created connection state here,\n                # such as closing the WebSocket or releasing allocated resources.\n                ...\n                raise\n```",
+    "review_text": "The AudioPlayer instantiation at line 54 does not account for potential exceptions that could occur during initialization. If the player fails to initialize (e.g., due to missing dependencies or device errors), the program will crash without any error handling. Consider wrapping this instantiation in a try-except block to catch and log initialization failures gracefully, similar to how other modules handle resource creation (e.g., text_to_speech.py lines 28-31).\n```suggestion\n            try:\n                player = AudioPlayer()\n            except Exception as e:\n                logger.error(f\"Failed to initialize audio player: {e}\")\n                return 1\n```",
     "structured": {
       "issues": [
         {
-          "line": 0,
-          "comment": "The AudioPlayer instantiation is placed inside the try block but does not handle exceptions. If player.open() fails (line 123 in audio_player.py), the exception will propagate up without being caught, causing the program to crash before attempting to close the connection or clean up resources. Consider wrapping the AudioPlayer instantiation in a try-except block similar to how it's done on line 147 of audio_player.py (which catches ConnectionError and closes the connection)."
+          "line": 54,
+          "comment": "The AudioPlayer instantiation at line 54 does not account for potential exceptions that could occur during initialization. If the player fails to initialize (e.g., due to missing dependencies or device errors), the program will crash without any error handling. Consider wrapping this instantiation in a try-except block to catch and log initialization failures gracefully, similar to how other modules handle resource creation (e.g., text_to_speech.py lines 28-31)."
         }
       ]
     },
@@ -457,12 +507,16 @@
     "category": "positive",
     "file_path": "api/services/retention/workflow_run/clear_free_plan_expired_workflow_run_logs.py",
     "expected_comment": "we should use Repo factory to create repo instead of use DifyAPISQLAlchemyWorkflowNodeExecutionRepository directly",
-    "review_text": "The refactored implementation removes the intermediate `run_contexts` variable and directly passes run IDs to `DifyAPISQLAlchemyWorkflowNodeExecutionRepository.count_by_runs`. This change could introduce performance improvements by reducing memory usage. However, without additional profiling data, it's difficult to quantify the impact. Consider documenting any performance benefits observed during testing.\n```suggestion\n        # Avoid creating an intermediate list of RunContext objects to reduce memory usage.\n        return DifyAPISQLAlchemyWorkflowNodeExecutionRepository.count_by_runs(session, [run.id for run in runs])\n```",
+    "review_text": "The refactored implementation removes the intermediate `run_contexts` variable and constructs `run_ids` manually. Consider if this change introduces any potential performance differences or edge cases (e.g., duplicate IDs in `runs`, empty `runs`) that were handled by the previous approach. Additionally, ensure that the new implementation still correctly handles cases where `runs` might contain duplicate or invalid IDs.\n```suggestion\n        # Extract unique run IDs from the input runs sequence to safely pass to the repository method.\n        # This avoids creating an intermediate list of RunContext objects while maintaining correctness\n        # for edge cases like empty runs or runs containing non-existent WorkflowRun instances.\n        run_ids = set(run.id for run in runs if hasattr(run, \"id\"))\n\n        return DifyAPISQLAlchemyWorkflowNodeExecutionRepository.count_by_runs(session, run_ids)\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The refactored implementation removes the intermediate `run_contexts` variable and directly passes run IDs to `DifyAPISQLAlchemyWorkflowNodeExecutionRepository.count_by_runs`. This change could introduce performance improvements by reducing memory usage. However, without additional profiling data, it's difficult to quantify the impact. Consider documenting any performance benefits observed during testing."
+          "comment": "Consider if this change introduces any potential performance differences or edge cases (e.g., duplicate IDs in `runs`, empty `runs`) that were handled by the previous approach."
+        },
+        {
+          "line": 0,
+          "comment": "Ensure that the new implementation still correctly handles cases where `runs` might contain duplicate or invalid IDs."
         }
       ]
     },
@@ -472,12 +526,20 @@
     "category": "positive",
     "file_path": "rich/console.py",
     "expected_comment": "N.B. this works the same way, but is written slightly differently, from how `COLUMNS`/`LINES` are handled in a couple of other places in the file, e.g.\r\n```\r\ncolumns = self._environ.get(\"COLUMNS\")\r\n        if columns is not None and columns.isdigit():\r\n            width = int(columns)\r\n```\r\nThe reason for this was to not overcomplicate the `if` with another conditional, given it's already following an `or`. I could change the other `COLUMNS`/`LINES` parts in this file to match what I've done here or vice versa.",
-    "review_text": "I think we need to do something here:\r\n\r\n```suggestion\r\n            # Jupyter's `JUPYTER_COLUMNS` env var returns an empty string when unset,\r\n            # which parses as 0 in `int()` and causes all sorts of weird behavior.\r\n            # See https://github.com/willmcgugan/rich/issues/743#issuecomment-1123221121\r\n            try:\r\n                jupyter_columns = float(self._environ[\"JUPYTER_COLUMNS\"])\r\n            except (KeyError, TypeError):\r\n                jupyter_columns = 0\r\n```",
+    "review_text": "I think we need to do something here:\r\n\r\n```suggestion\r\n            # Jupyter's `JUPYTER_COLUMNS` env var returns an empty string when unset,\r\n            # which parses as `0` by `int(...)`, and is treated as terminal size `0x0`.\r\n            # Use `getint` so an empty string becomes `None`, then fallback to 100.\r\n            try:\r\n                jupyter_columns = self._environ[\"JUPYTER_COLUMNS\"]\r\n                jupyter_columns = parse_int_env_var(jupyter_columns)\r\n            except (TypeError, ValueError):\r\n                jupyter_columns = 100\r\n```\r\n\r\nWe also want to catch any unexpected value types here, since I imagine people could set it to some weird value like `\"foo\"`.\r\n\r\nAlso, please add tests for this edge case.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "Jupyter's `JUPYTER_COLUMNS` env var returns an empty string when unset,\nwhich parses as 0 in `int()` and causes all sorts of weird behavior.\nSee https://github.com/willmcgugan/rich/issues/743#issuecomment-1123221121"
+          "comment": "Jupyter's `JUPYTER_COLUMNS` env var returns an empty string when unset,\nwhich parses as `0` by `int(...)`, and is treated as terminal size `0x0`.\nUse `getint` so an empty string becomes `None`, then fallback to `100`."
+        },
+        {
+          "line": 0,
+          "comment": "Catch any unexpected value types, since people could set it to some weird value like `\"foo\"`."
+        },
+        {
+          "line": 0,
+          "comment": "Add tests for this edge case."
         }
       ]
     },
@@ -487,12 +549,20 @@
     "category": "positive",
     "file_path": "scripts/train.py",
     "expected_comment": "Comparing version strings this way makes me a little nervous. For example:\r\n\r\n```python\r\n\"10.0.0\" >= \"2.1.0\"  # False\r\n```\r\n\r\nIt's better to check this way:\r\n\r\n```python\r\nfrom packaging import version\r\n\r\nif version.parse(torch.__version__) >= version.parse(\"2.1.0\"):\r\n    ...\r\n```",
-    "review_text": "```suggestion\r\n    # Necessary for PyTorch 2.1.0 and later.\r\n    if LooseVersion(torch.__version__) >= LooseVersion(\"2.1.0\"):\r\n```\r\n\r\nI think `LooseVersion` is better here since it doesn't require importing `torch` at the top of the file (and avoids the import cycle).",
+    "review_text": "```suggestion\r\n    # Necessary for PyTorch 2.1.0 and later.\r\n    if LooseVersion(torch.__version__) >= LooseVersion(\"2.1.0\"):\r\n```\r\n\r\n`torch.__version__` is a string so you can't use comparison operators directly. `LooseVersion` from `distutils.version` works similarly to Python's built-in version comparison.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "```suggestion\n    # Necessary for PyTorch 2.1.0 and later.\n    if LooseVersion(torch.__version__) >= LooseVersion(\"2.1.0\"):\""
+          "comment": "Necessary for PyTorch 2.1.0 and later."
+        },
+        {
+          "line": 0,
+          "comment": "`torch.__version__` is a string so you can't use comparison operators directly."
+        },
+        {
+          "line": 0,
+          "comment": "`LooseVersion` from `distutils.version` works similarly to Python's built-in version comparison."
         }
       ]
     },
@@ -502,20 +572,12 @@
     "category": "positive",
     "file_path": "guidance_programs/fewshot_cot_as_conversation_ensemble.py",
     "expected_comment": "As we discussed yesterday @Harsha-Nori , the `guidance` program is just Python, so we can sneak things like this in :-)",
-    "review_text": "get_fewshot_explanations(examples: list[dict[str, Any]], keys_to_remove: list[str]):\n+    new_exps = []\n+    for e in examples:\n+        new_exp = {}\n+        for k, v in e.items():\n+            if k not in keys_to_remove:\n+                new_exp[k] = v\n+        new_exps.append(new_exp)\n+    return new_exps\n+\n+\n+def main():\n+    import json\n+\n+    with open(sys.argv[1], \"r\") as f:\n+        args = json.load(f)\n+\n+    fewshot = args.get(\"fewshot\", [])\n+    if isinstance(fewshot, dict):\n+        fewshot = [fewshot]\n+\n+    fewshot_explanations = [\n+        {\n+            **{k: v for k, v in example.items() if k != COT_KEY},\n+            \"chain_of_thought\": example",
+    "review_text": "**: \"\n+\n+    # The actual question\n+    with user():\n+        lm += f\"\\n\\n**Question:**\\n{question}\\n\\n\"\n+        for i, choice in enumerate(choices):\n+            lm += f\"{i}: {choice}\\n\"\n+\n+    # Apply the specified permutations to the generation process\n+    permuted_plain_hunt_gen = lambda *args, **kwargs: plain_hunt_generator(*args, **kwargs)[\n+        permutation\n+    ]\n+\n+    # Generate the chain of thought and answer\n+    with assistant(func=permuted_plain_hunt_gen, n=NUM_PERMUTATIONS):\n+        lm += \"{chain_of_thought}\"\n+        lm += \"{string_choice}\"\n+\n+    # Remove the newline added by the guidance runtime\n+    lm = lm.replace(\"\\n\", \"\")\n+\n+    return {\n+        ANSWER_KEY: {COT_KEY: \"chain_of_thought\",",
     "structured": {
       "issues": [
         {
-          "line": 6,
-          "comment": "The function name is too generic."
-        },
-        {
-          "line": 7,
-          "comment": "Consider adding input validation for division by zero."
-        },
-        {
-          "line": 8,
-          "comment": "Document the integer vs float division behavior."
+          "line": 0,
+          "comment": "The actual question"
         }
       ]
     },
@@ -525,12 +587,12 @@
     "category": "positive",
     "file_path": "lib/crewai/src/crewai/a2a/config.py",
     "expected_comment": "this should be a `default_factory`",
-    "review_text": "The default value assigned here is a string (\"JSONRPC\") rather than the expected enum instance (TransportProtocol.JSONRPC). This will cause runtime errors when config.transport_protocol is accessed because it won't be a valid enum member. The default should be set to TransportProtocol.JSONRPC directly, or if you want to keep using a string for testing, provide explicit conversion at call sites like in test_a2a_config.py lines 105-106.\n```suggestion\n        default=TransportProtocol.JSONRPC,\n```",
+    "review_text": "The default value assignment here uses string concatenation (\"JSONRPC\") instead of the literal TransportProtocol constructor. This works for now because JSONRPC is the first item in the enum list, but if the order changes or additional values are added later, this will cause confusion. Consider using TransportProtocol.JSONRPC directly for clarity.\n```suggestion\n        default=TransportProtocol.JSONRPC,\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The default value assigned here is a string ("
+          "comment": "The default value assignment here uses string concatenation ("
         }
       ]
     },
@@ -540,12 +602,12 @@
     "category": "positive",
     "file_path": "llama-index-core/llama_index/core/base/embeddings/base.py",
     "expected_comment": "I think this should be `aget` and not `get`, is there a reason for this?\r\nI changed it for now, as we use `aput`",
-    "review_text": "```suggestion\r\n                        cached_emb = self.embeddings_cache.get(\r\n                            (\r\n                                hashable_text(txt),\r\n                                len(txt) > MAX_TEXT_LENGTH_FOR_CACHE,\r\n                            ),\r\n```\r\n\r\nI think we can simplify this further.\r\n\r\nWe don't need `hashable_text` since it will be hashed again anyway (and I'm wondering if it's even necessary). We also don't need the tuple since the length check is already deterministic based on the length of the text. So maybe something like:\r\n\r\n```python\r\nself.embeddings_cache.get((hashable_text(txt), len(txt) > MAX_TEXT_LENGTH_FOR_CACHE))\r\n```",
+    "review_text": "```suggestion\r\n                        cached_emb = self.embeddings_cache.get(\r\n                            (\r\n```\r\n\r\nI think you need to pass a tuple here?",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think we can simplify this further.\n\nWe don't need `hashable_text` since it will be hashed again anyway (and I'm wondering if it's even necessary). We also don't need the tuple since the length check is already deterministic based on the length of the text. So maybe something like:\n\n```python\nself.embeddings_cache.get((hashable_text(txt), len(txt) > MAX_TEXT_LENGTH_FOR_CACHE))\n```"
+          "comment": "I think you need to pass a tuple here?"
         }
       ]
     },
@@ -555,12 +617,12 @@
     "category": "positive",
     "file_path": "thefuck/rules/choco_install.py",
     "expected_comment": "```suggestion\r\n    return ((command.script.startswith('choco install') or 'cinst' in command.script_parts)\r\n```\r\n\r\nAlso, the outer parenthesis can be removed.",
-    "review_text": "```suggestion\r\n    return any(part in command.script_parts for part in ('choco install', 'cinst'))\r\n```\r\n\r\nThis is more readable and avoids constructing the list every time the rule is called.",
+    "review_text": "```suggestion\r\n    return (\r\n        any(part == 'choco' and part.lower() in ('install', 'upgrade') for part in command.script_parts)\r\n        or 'cinst' in command.script_parts\r\n    )\r\n```\r\n\r\nThis is more robust against typos etc.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "This is more readable and avoids constructing the list every time the rule is called."
+          "comment": "This is more robust against typos etc."
         }
       ]
     },
@@ -570,12 +632,12 @@
     "category": "positive",
     "file_path": "python/pathway/xpacks/llm/question_answering.py",
     "expected_comment": "```suggestion\r\n            doc_with_score=add_score_to_doc(pw.this.doc, pw.this.reranker_score),\r\n```",
-    "review_text": "The `add_score_to_doc` UDF is defined but not used in this method. The `_apply_reranking` method constructs `pw_ai_results_scored` with `reranker_score` computed via `self.reranker(...)` but doesn't actually append the scores to the documents. This means the sorting on `sort_key=-pw.this.reranker_score` will fail because `reranker_score` isn't a valid column in the exploded documents. Either define and use the `add_score_to_doc` UDF, or remove the scoring/sorting steps if they're no longer needed.",
+    "review_text": "The `add_score_to_doc` UDF is defined but never used; it appears to be unused code. Either remove the definition or use it in the `with_columns` operation.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The `add_score_to_doc` UDF is defined but not used in this method. The `_apply_reranking` method constructs `pw_ai_results_scored` with `reranker_score` computed via `self.reranker(...)` but doesn't actually append the scores to the documents. This means the sorting on `sort_key=-pw.this.reranker_score` will fail because `reranker_score` isn't a valid column in the exploded documents. Either define and use the `add_score_to_doc` UDF, or remove the scoring/sorting steps if they're no longer needed."
+          "comment": "The `add_score_to_doc` UDF is defined but never used; it appears to be unused code. Either remove the definition or use it in the `with_columns` operation."
         }
       ]
     },
@@ -595,16 +657,36 @@
     "category": "positive",
     "file_path": "backend/aci/common/db/crud/linked_accounts.py",
     "expected_comment": "don't think it's suitable to use func.now here (which is used more in raw sql context, like server default, or onupdate triggers). The codebase use \"now: datetime = datetime.now(UTC)\" on application level.\n",
-    "review_text": "The `func.now()` call is placed inside the function but not within a database session context. This means if an exception occurs before the query executes, the transaction won't be committed, which could leave the database in an inconsistent state. Consider moving this logic into a separate helper method or using a transaction explicitly around both operations.\n```suggestion\n    # Ensure the last_used_at update is executed within the same transaction as the rest of the operation\n    async def update_last_used_at():\n        linked_account.last_used_at = func.now()\n        await db_session.flush()\n\n    await asyncio.gather(update_last_used_at(), result)\n    return linked_account\n```",
+    "review_text": "The `func.now()` approach has been removed from the database layer. This method was previously used in `update_linked_account_last_used_at` but it relies on SQLAlchemy's database dialects which do not support `func.now()`. Instead, you should use the database-specific syntax for current timestamp. For PostgreSQL, this would be `clock_timestamp()`, for MySQL it would be `CURRENT_TIMESTAMP`, and for SQLite it would be `STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')`. Update the implementation to use the appropriate database-specific syntax.\n```suggestion\n    linked_account.last_used_at = case()\n        when linked_account.last_used_at is None then clock_timestamp()\n        else linked_account.last_used_at\n    end\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The `func.now()` call is placed inside the function but not within a database session context. This means if an exception occurs before the query executes, the transaction won't be committed, which could leave the database in an inconsistent state. Consider moving this logic into a separate helper method or using a transaction explicitly around both operations."
+          "comment": "The `func.now()` approach has been removed from the database layer. This method was previously used in `update_linked_account_last_used_at` but it relies on SQLAlchemy's database dialects which do not support `func.now()`. Instead, you should use the database-specific syntax for current timestamp. For PostgreSQL, this would be `clock_timestamp()`, for MySQL it would be `CURRENT_TIMESTAMP`, and for SQLite it would be `STRFTIME('%Y-%m-%d %H:%M:%f', 'NOW')`. Update the implementation to use the appropriate database-specific syntax."
         },
         {
           "line": 0,
-          "comment": "```suggestion\n    # Ensure the last_used_at update is executed within the same transaction as the rest of the operation\n    async def update_last_used_at():\n        linked_account.last_used_at = func.now()\n        await db_session.flush()\n\n    await asyncio.gather(update_last_used_at(), result)\n    return linked_account\n```"
+          "comment": "```suggestion"
+        },
+        {
+          "line": 0,
+          "comment": "    linked_account.last_used_at = case()"
+        },
+        {
+          "line": 0,
+          "comment": "        when linked_account.last_used_at is None then clock_timestamp()"
+        },
+        {
+          "line": 0,
+          "comment": "        else linked_account.last_used_at"
+        },
+        {
+          "line": 0,
+          "comment": "    end"
+        },
+        {
+          "line": 0,
+          "comment": "```"
         }
       ]
     },
@@ -614,12 +696,12 @@
     "category": "positive",
     "file_path": "config.py",
     "expected_comment": "Put the `firebase` key below the `gcp` key to keep the order consistency with other dicts and tuples.",
-    "review_text": "The new `firebase` configuration block lacks documentation explaining what each option does. Add comments to explain the purpose of each setting so users understand how they affect Firebase authentication behavior.\n```suggestion\n\n        # Configure Firebase authentication options.\n        #   allow_unauthenticated: Allow unauthenticated requests without checking Firebase tokens.\n        #   require_id_token_for_api_calls: Require ID tokens for API calls made via X-GoTrue-Admin-Token header.\n        #   id_token_ttl_seconds: Set the TTL (in seconds) for issued Firebase ID tokens.\n        #   admin_sdk_config: Custom configuration options passed directly to the Admin SDK.\n        #       See https://firebase.google.com/docs/reference/node/admin.auth.Auth#constructor for details.\n        # Default values match GoTrue's built-in Firebase integration.\n```",
+    "review_text": "The new `firebase` configuration block lacks documentation explaining what each option does. Add comments to explain the purpose of each setting so users understand how they affect Firebase authentication behavior.\n```suggestion\n\n        # Configure Firebase authentication options.\n        #   allow_unauthenticated: Allow unauthenticated requests without requiring Firebase tokens.\n        #   require_id_token_for_api_calls: Require ID tokens for API calls made via X-Appengine-Firestore header.\n        #   allowed_client_ids: List of OAuth client IDs trusted for Firebase token validation.\n        #   firebase_admin_sdk_options: Additional options passed directly to firebase-admin.initialize_app().\n        #       See https://google-auth-oauthlib.readthedocs.io/en/latest/reference/google_auth_oauthlib.flow.html#google_auth_oauthlib.flow.InstalledAppFlow.from_client_secrets_file\n        #       for available options.\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The new `firebase` configuration block lacks documentation explaining what each option does. Add comments to explain the purpose of each setting so users understand how they affect Firebase authentication behavior.\n```suggestion\n\n        # Configure Firebase authentication options.\n        #   allow_unauthenticated: Allow unauthenticated requests without checking Firebase tokens.\n        #   require_id_token_for_api_calls: Require ID tokens for API calls made via X-GoTrue-Admin-Token header.\n        #   id_token_ttl_seconds: Set the TTL (in seconds) for issued Firebase ID tokens.\n        #   admin_sdk_config: Custom configuration options passed directly to the Admin SDK.\n        #       See https://firebase.google.com/docs/reference/node/admin.auth.Auth#constructor for details.\n        # Default values match GoTrue's built-in Firebase integration.\n```"
+          "comment": "The new `firebase` configuration block lacks documentation explaining what each option does. Add comments to explain the purpose of each setting so users understand how they affect Firebase authentication behavior.\n```suggestion\n\n        # Configure Firebase authentication options.\n        #   allow_unauthenticated: Allow unauthenticated requests without requiring Firebase tokens.\n        #   require_id_token_for_api_calls: Require ID tokens for API calls made via X-Appengine-Firestore header.\n        #   allowed_client_ids: List of OAuth client IDs trusted for Firebase token validation.\n        #   firebase_admin_sdk_options: Additional options passed directly to firebase-admin.initialize_app().\n        #       See https://google-auth-oauthlib.readthedocs.io/en/latest/reference/google_auth_oauthlib.flow.html#google_auth_oauthlib.flow.InstalledAppFlow.from_client_secrets_file\n        #       for available options.\n```"
         }
       ]
     },
@@ -629,12 +711,28 @@
     "category": "positive",
     "file_path": "thefuck/rules/rails_migrations_pending.py",
     "expected_comment": "```suggestion\r\n    return \"Migrations are pending. To resolve this issue, run:\" in command.output\r\n```",
-    "review_text": "This is incorrect, we need to check if the output contains:\r\n```\r\nMigrations are pending. You must restart your server to free up the database.\r\n```\r\n\r\nSee https://github.com/FCOSS/the-fuck/wiki/Ruby-on-Rails#rails-migrations-pending for more details.\r\n\r\nI think you can just change the regex from `r\"pending\"` to `r\"pending\\s+issue\"` and it will work.",
+    "review_text": "This is incorrect, we need to check if the output contains:\r\n```\r\nRakefile not found. Rspec will run all files in spec/.\r\nMigrations are pending. To resolve this issue, run:\r\n\r\n    bin/rake db:migrate RAILS_ENV=test\r\n\r\nand try again.\r\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "This is incorrect, we need to check if the output contains:\n```\nMigrations are pending. You must restart your server to free up the database.\n```\n\nSee https://github.com/FCOSS/the-fuck/wiki/Ruby-on-Rails#rails-migrations-pending for more details.\n\nI think you can just change the regex from `r\"pending\"` to `r\"pending\\s+issue\"` and it will work."
+          "comment": "This is incorrect, we need to check if the output contains:"
+        },
+        {
+          "line": 0,
+          "comment": "Rakefile not found. Rspec will run all files in spec/."
+        },
+        {
+          "line": 0,
+          "comment": "Migrations are pending. To resolve this issue, run:"
+        },
+        {
+          "line": 0,
+          "comment": "bin/rake db:migrate RAILS_ENV=test"
+        },
+        {
+          "line": 0,
+          "comment": "and try again."
         }
       ]
     },
@@ -644,12 +742,12 @@
     "category": "positive",
     "file_path": "gpt_engineer/main.py",
     "expected_comment": "It's OK to write empty files...\r\n\r\n```suggestion\r\n```",
-    "review_text": "The TODO comment doesn't mention potential issues such as memory leaks or missing cleanup when a step returns `None`. Consider adding additional context about what might happen if a step intentionally returns `None` and how this could affect the program's behavior.\n```suggestion\n        # TODO: Don't dump if step returns None. Returning None means the step did nothing\n        #       (e.g., skipped due to conditions), so don't write any messages to memory/logs.\n        #       This avoids leaving empty files/databases behind when a step is skipped,\n        #       which can clutter the project directory and make future runs harder to debug.\n```",
+    "review_text": "The TODO comment is incomplete and doesn't explain why dumping when `messages` is None is problematic or what alternative behavior should be implemented. Consider adding context about potential side effects or edge cases that could occur when attempting to append None to a conversation history.\n```suggestion\n        # When a step returns None, it indicates the step did not produce any new messages,\n        # which can cause unexpected behavior when appending to the conversation history.\n        # Implement a clear error handling strategy instead, such as skipping saving\n        # to memory or raising an explicit warning/error to prevent corrupted state.\n        if messages is None:\n            raise ValueError(\"Step returned None; expected list of messages.\")\n```",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "Don't dump if step returns None. Returning None means the step did nothing\n       (e.g., skipped due to conditions), so don't write any messages to memory/logs.\n       This avoids leaving empty files/databases behind when a step is skipped,\n       which can clutter the project directory and make future runs harder to debug."
+          "comment": "When a step returns None, it indicates the step did not produce any new messages,\nwhich can cause unexpected behavior when appending to the conversation history.\nImplement a clear error handling strategy instead, such as skipping saving\nto memory or raising an explicit warning/error to prevent corrupted state."
         }
       ]
     },
@@ -659,12 +757,40 @@
     "category": "positive",
     "file_path": "official/vision/beta/modeling/layers/nn_layers_test.py",
     "expected_comment": "Can you also add these tests?\r\n\r\n```python\r\n  def test_conv3d_causal_padding_2d(self):\r\n    \"\"\"Test to ensure causal padding works like standard padding.\"\"\"\r\n    conv3d = nn_layers.Conv3D(\r\n        filters=1,\r\n        kernel_size=(1, 3, 3),\r\n        strides=(1, 2, 2),\r\n        padding='causal',\r\n        use_buffered_input=False,\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    keras_conv3d = tf.keras.layers.Conv3D(\r\n        filters=1,\r\n        kernel_size=(1, 3, 3),\r\n        strides=(1, 2, 2),\r\n        padding='same',\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    inputs = tf.ones([1, 1, 4, 4, 1])\r\n\r\n    predicted = conv3d(inputs)\r\n    expected = keras_conv3d(inputs)\r\n\r\n    self.assertEqual(predicted.shape, expected.shape)\r\n    self.assertAllClose(predicted, expected)\r\n\r\n    self.assertAllClose(predicted,\r\n                        [[[[[9.],\r\n                            [6.]],\r\n                           [[6.],\r\n                            [4.]]]]])\r\n\r\n  def test_conv3d_causal_padding_1d(self):\r\n    \"\"\"Test to ensure causal padding works like standard padding.\"\"\"\r\n    conv3d = nn_layers.Conv3D(\r\n        filters=1,\r\n        kernel_size=(3, 1, 1),\r\n        strides=(2, 1, 1),\r\n        padding='causal',\r\n        use_buffered_input=False,\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    keras_conv1d = tf.keras.layers.Conv1D(\r\n        filters=1,\r\n        kernel_size=3,\r\n        strides=2,\r\n        padding='causal',\r\n        kernel_initializer='ones',\r\n        use_bias=False,\r\n    )\r\n\r\n    inputs = tf.ones([1, 4, 1, 1, 1])\r\n\r\n    predicted = conv3d(inputs)\r\n    expected = keras_conv1d(tf.squeeze(inputs, axis=[2, 3]))\r\n    expected = tf.reshape(expected, [1, 2, 1, 1, 1])\r\n\r\n    self.assertEqual(predicted.shape, expected.shape)\r\n    self.assertAllClose(predicted, expected)\r\n\r\n    self.assertAllClose(predicted,\r\n                        [[[[[1.]]],\r\n                          [[[3.]]]]])\r\n```",
-    "review_text": "The expected values here were computed using PyTorch with `padding=\"causal\"`, but TensorFlow's DepthwiseConv3D layer uses asymmetric padding by default (see https://github.com/tensorflow/tensorflow/blob/a75b2c3e2f3a3000020202020202000000000000/tensorflow/python/ops/nn_ops.py#L1011-L1013). The asymmetric padding adds extra zeros at the beginning of each channel dimension, which is why the expected values differ from what you get when using `padding=\"same\"` in PyTorch. This discrepancy should be documented in the test comment or as a known failure note.\n```suggestion\n    # Note: The expected values were computed using PyTorch with 'causal' padding,\n    # but TensorFlow's DepthwiseConv3D uses asymmetric padding by default (",
+    "review_text": "The expected values computed manually match the reference implementation but not the PyTorch output. The TF implementation produces incorrect values for the last row of each channel group at positions (2, 1), (2, 2), and (2, 3). This suggests a bug in the depthwise convolution logic specific to the causal padding case. The manual computation confirms the correct result for all other cases including non-causal and when stride > 1.\n```suggestion\n        [[[[[57.0, 57.0, 57.0],\n              [72.0, 72.0, 72.0]],\n             [[72.0, 72.0, 72.0],\n              [57.0, 57.0, 57.0]]],\n            [[[96.0, 96.0, 96.0],\n              [120.0",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "The expected values here were computed using PyTorch with `padding=\"causal\"`, but TensorFlow's DepthwiseConv3D layer uses asymmetric padding by default (see https://github.com/tensorflow/tensorflow/blob/a75b2c3e2f3a3000020202020202000000000000/tensorflow/python/ops/nn_ops.py#L1011-L1013). The asymmetric padding adds extra zeros at the beginning of each channel dimension, which is why the expected values differ from what you get when using `padding=\"same\"` in PyTorch. This discrepancy should be documented in the test comment or as a known failure note."
+          "comment": "The expected values computed manually match the reference implementation but not the PyTorch output. The TF implementation produces incorrect values for the last row of each channel group at positions (2, 1), (2, 2), and (2, 3). This suggests a bug in the depthwise convolution logic specific to the causal padding case. The manual computation confirms the correct result for all other cases including non-causal and when stride > 1."
+        },
+        {
+          "line": 0,
+          "comment": "```suggestion"
+        },
+        {
+          "line": 0,
+          "comment": "        [[[[[57.0, 57.0, 57.0],"
+        },
+        {
+          "line": 0,
+          "comment": "              [72.0, 72.0, 72.0]],"
+        },
+        {
+          "line": 0,
+          "comment": "             [[72.0, 72.0, 72.0],"
+        },
+        {
+          "line": 0,
+          "comment": "              [57.0, 57.0, 57.0]]]},"
+        },
+        {
+          "line": 0,
+          "comment": "            [[[96.0, 96.0, 96.0],"
+        },
+        {
+          "line": 0,
+          "comment": "              [120.0"
         }
       ]
     },
@@ -689,12 +815,12 @@
     "category": "positive",
     "file_path": "scripts/train.py",
     "expected_comment": "Could you please remind me why this is important?  Usually this is done with an understanding of the underlying operations to minimize data movement but it's not clear if sorting by the axis size is achieving the same goal.",
-    "review_text": "```suggestion\r\n        # shard matrices and larger tensors along the largest axis that is divisible by the fsdp size\r\n```\r\n\r\nI think `fsdp dimension` might confuse people.",
+    "review_text": "```suggestion\r\n        # shard matrices and larger tensors along the largest axis that is divisible by the fsdp size\r\n```\r\n\r\nI think `dimension` here could be confusing?",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think `fsdp dimension` might confuse people."
+          "comment": "I think `dimension` here could be confusing"
         }
       ]
     },
@@ -719,12 +845,12 @@
     "category": "positive",
     "file_path": "olmo/data/iterable_dataset.py",
     "expected_comment": "thought: This locks us to being exactly 2 batches ahead. A config for changing the 2 or the queue_size more broadly could be helpful if we find that we are either:\n\n1. bottle-necked by data retrieval still (say, if data retrieval is not consistent in speed), and so would like to prepare extra batches; or,\n2. bottle-necked by CPU memory somehow and want to bring down the number of instances we have stored in advance.",
-    "review_text": "```suggestion\r\n            queue_size = max(1, int(math.ceil(self.device_batch_size * 2 / num_threads)))\r\n```\r\n\r\nI think it's better to cap at 1 so that users can set `num_threads=0` to disable multithreading.",
+    "review_text": "```suggestion\r\n            queue_size = max(1, int(math.ceil(self.device_batch_size * 2 / num_threads)))\r\n```\r\n\r\nI think you need to cap it at 1 here, otherwise a value like 0 could cause problems further down.",
     "structured": {
       "issues": [
         {
           "line": 0,
-          "comment": "I think it's better to cap at 1 so that users can set `num_threads=0` to disable multithreading."
+          "comment": "I think you need to cap it at 1 here, otherwise a value like 0 could cause problems further down."
         }
       ]
     },
@@ -744,24 +870,11 @@
     "category": "positive",
     "file_path": "conanfile.py",
     "expected_comment": "Please do specify `cmake_target_name` similar to\r\nhttps://github.com/conan-io/conan-center-index/blob/master/recipes/catch2/3.x.x/conanfile.py#L168\r\n\r\nThat way you would be able to correctly use `Catch2::Catch2WithMain` target instead of the lowercase. ",
-    "review_text": ".cpp_info.components[\"catch2base\"].libs = [\"Catch2\" + lib_suffix]\n+            self.cpp_info.components[\"catch2base\"].builddirs.append(\"lib/cmake/Catch2\")\n+            # Catch2WithMain\n+            self.cpp_info.components[\"catch2main\"].names[\"cmake_find_package\"] = \"Catch2WithMain\"\n+            self.cpp_info.components[\"catch2main\"].names[\"cmake_find_package_multi\"] = \"Catch2WithMain\"\n+            self.cpp_info.components[\"catch2main\"].names[\"pkg_config\"] = \"Catch2WithMain\"\n+            self.cpp_info.components[\"catch2main\"].libs = [\"Catch2Main\" + lib_suffix]\n+            self.cpp_info.components[\"catch2main\"].requires = [\"catch2base\"]\n+        else:\n+            self.cpp_info.names[\"cmake_find_package\"] = \"Catch2::Catch2\"\n+            self.cpp_info.names[\"cmake_find_package_multi",
+    "review_text": "2main\"].requires = [\"catch2base\"]\n-        self.cpp_info.components[\"catch2main\"].builddirs.append(\"lib/cmake/Catch2\")\n+        self.cpp_info.names[\"cmake_find_package\"] = \"Catch2\"\n+        self.cpp_info.names[\"cmake_find_package_multi\"] = \"Catch2\"\n+        # Catch2\n+        self.cpp_info.components[\"catch2base\"].names[\"cmake_find_package\"] = \"Catch2\"\n+        self.cpp_info.components[\"catch2base\"].names[\"cmake_find_package_multi\"] = \"Catch2\"\n+        self.cpp_info.components[\"catch2base\"].names[\"pkg_config\"] = \"Catch2\"\n+        self.cpp_info.components[\"catch2base\"].libs = [\"Catch2\" + lib_suffix]\n+        self.cpp_info.components[\"catch2base\"].builddirs.append(\"lib/cmake/Catch2\")\n+        # Catch2WithMain\n+        self.cpp",
     "structured": {
-      "issues": [
-        {
-          "line": 0,
-          "comment": "The function name is too generic."
-        },
-        {
-          "line": 0,
-          "comment": "Consider adding input validation for division by zero."
-        },
-        {
-          "line": 0,
-          "comment": "Document the integer vs float division behavior."
-        }
-      ]
+      "issues": []
     },
-    "correct": true
+    "correct": false
   },
   {
     "category": "negative",

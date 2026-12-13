@@ -1,0 +1,182 @@
+[
+  {
+    "topic": "Injection",
+    "defect": "f-string interpolation into a SQL DELETE",
+    "file_path": "src/orders/cleanup.py",
+    "review_text": "This builds the query by string concatenation with caller-supplied input, which allows SQL injection against the `orders` table. Pass the value as a query parameter so the driver escapes it.",
+    "retrieved_context": "- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [String Quotes]: Single-quoted and double-quoted strings are the same in Python; pick a rule and stick to it. When a string contains one quote character, use the other to avoid backslashes. For triple-quoted strings, always use double quote characters.\n- [Empty Sequence Checks]: For sequences (strings, lists, tuples), use the fact that empty sequences are false. Prefer 'if not seq:' and 'if seq:' over 'if len(seq):' and 'if not len(seq):'.\n- [Context Managers]: When a resource is local to a particular section of code, use a with statement to ensure it is cleaned up promptly and reliably after use. A try/finally statement is also acceptable.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Injection",
+    "defect": "subprocess with shell=True and interpolated input",
+    "file_path": "src/logs/search.py",
+    "review_text": "This is a command injection path - the `pattern` comes from the caller and is embedded in the shell command. The space between `grep` and the pattern allow the caller to put a space or semicolon or ... in the pattern and it would be executed as part of the command. Switch to `subprocess.run([...])` so the arguments are never run as shell commands.",
+    "retrieved_context": "- [Security Logging and Monitoring Failures]: Insufficient logging, detection, monitoring, and active response allows attackers to further attack systems, maintain persistence, and tamper with or extract data without being detected.\n- [Exception Handling Specificity]: When catching exceptions, mention specific exceptions whenever possible instead of using a bare except: clause, which will also catch SystemExit and KeyboardInterrupt and can disguise other problems.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.\n- [startswith and endswith]: Use ''.startswith() and ''.endswith() instead of string slicing to check for prefixes or suffixes, since they are cleaner and less error prone than slicing comparisons.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Cryptographic Failures",
+    "defect": "SHA-1 used for password hashing",
+    "file_path": "src/accounts/credentials.py",
+    "review_text": "This stores `secret` under SHA-1 without salt in a way that cannot be safely queried or updated, so any value rederives to the same hash. Digests should never be stored under SHA-1 at all.",
+    "retrieved_context": "- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.\n- [Identification and Authentication Failures]: Confirmation of a user's identity, authentication, and session management is critical. Failures include permitting weak or well-known passwords, exposing session identifiers in URLs, and not properly invalidating session tokens.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.\n- [Software and Data Integrity Failures]: Code and infrastructure that does not protect against integrity violations, such as relying on plugins or libraries from untrusted sources, or an insecure CI/CD pipeline that could allow unauthorized access or malicious code injection.\n- [startswith and endswith]: Use ''.startswith() and ''.endswith() instead of string slicing to check for prefixes or suffixes, since they are cleaner and less error prone than slicing comparisons.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Cryptographic Failures",
+    "defect": "live API key inside a config dict",
+    "file_path": "src/billing/config.py",
+    "review_text": "This is a module-global mutable shared state that leaks into every API call path. That makes it hard to diagnose bugs because unrelated code can mutate `SETTINGS` at any time and at any level of indirection. Prefer an immutable configuration object passed explicitly to each method that needs it.",
+    "retrieved_context": "- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [Comparing to None and Booleans]: Comparisons to singletons like None should always be done with 'is' or 'is not', never the equality operators. Don't compare boolean values to True or False using ==; just use 'if greeting:' rather than 'if greeting == True:'.\n- [Software and Data Integrity Failures]: Code and infrastructure that does not protect against integrity violations, such as relying on plugins or libraries from untrusted sources, or an insecure CI/CD pipeline that could allow unauthorized access or malicious code injection.\n- [Blank Lines]: Surround top-level function and class definitions with two blank lines. Method definitions inside a class are surrounded by a single blank line. Use blank lines in functions, sparingly, to indicate logical sections.\n- [Comments]: Comments that contradict the code are worse than no comments. Comments should be complete sentences, with the first word capitalized unless it's a lowercase identifier. Keep comments up-to-date when code changes.",
+    "guideline_retrieved": false,
+    "keyword_match": false
+  },
+  {
+    "topic": "Identification and Authentication Failures",
+    "defect": "API key compared with != rather than constant time",
+    "file_path": "src/api/guard.py",
+    "review_text": "Comparisons to singletons should use `is`. `if api_key != expected_key` fails when `api_key` or `expected_key` are `None`.",
+    "retrieved_context": "- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [Comparing to None and Booleans]: Comparisons to singletons like None should always be done with 'is' or 'is not', never the equality operators. Don't compare boolean values to True or False using ==; just use 'if greeting:' rather than 'if greeting == True:'.\n- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.\n- [Tabs or Spaces]: Spaces are the preferred indentation method. Tabs should be used solely to remain consistent with code that is already indented with tabs. Python disallows mixing tabs and spaces for indentation.",
+    "guideline_retrieved": false,
+    "keyword_match": false
+  },
+  {
+    "topic": "Server-Side Request Forgery",
+    "defect": "urlopen on a caller-supplied URL",
+    "file_path": "src/webhooks/dispatch.py",
+    "review_text": "`target_url` is a caller-supplied URL that the program reaches out to perform the request. The library allows arbitrary request bodies in the `data` argument, so the caller can supply an arbitrarily long request. Neither is a problem on its own, but together the caller can mount a DoS attack against the server by providing a large body. Use `urllib.request.Request` and construct the request body gradually from a buffer so the library limits memory usage.",
+    "retrieved_context": "- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.\n- [Identification and Authentication Failures]: Confirmation of a user's identity, authentication, and session management is critical. Failures include permitting weak or well-known passwords, exposing session identifiers in URLs, and not properly invalidating session tokens.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.\n- [String Quotes]: Single-quoted and double-quoted strings are the same in Python; pick a rule and stick to it. When a string contains one quote character, use the other to avoid backslashes. For triple-quoted strings, always use double quote characters.\n- [Comparing to None and Booleans]: Comparisons to singletons like None should always be done with 'is' or 'is not', never the equality operators. Don't compare boolean values to True or False using ==; just use 'if greeting:' rather than 'if greeting == True:'.",
+    "guideline_retrieved": false,
+    "keyword_match": false
+  },
+  {
+    "topic": "Software and Data Integrity Failures",
+    "defect": "pickle.load on an uploaded file handle",
+    "file_path": "src/imports/restore.py",
+    "review_text": "This unpickles bytes from outside the application. Pickle is not a safe parser for untrusted data; authenticate the payload first or change format.",
+    "retrieved_context": "- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.\n- [Function and Variable Naming]: Function names should be lowercase, with words separated by underscores as necessary to improve readability (snake_case). Variable names follow the same convention as function names.\n- [String Quotes]: Single-quoted and double-quoted strings are the same in Python; pick a rule and stick to it. When a string contains one quote character, use the other to avoid backslashes. For triple-quoted strings, always use double quote characters.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.\n- [Import Organization]: Imports should usually be on separate lines and always be put at the top of the file. Imports should be grouped in order: standard library imports, related third party imports, then local application/library specific imports, with a blank line between each group.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Security Logging and Monitoring Failures",
+    "defect": "authentication failure swallowed with no logging",
+    "file_path": "src/accounts/login.py",
+    "review_text": "A failed authenticate should not raise `ValueError`, so catch general here:\r\n\r\n```suggestion\r\n    except Exception:\r\n        return None\r\n```",
+    "retrieved_context": "- [Identification and Authentication Failures]: Confirmation of a user's identity, authentication, and session management is critical. Failures include permitting weak or well-known passwords, exposing session identifiers in URLs, and not properly invalidating session tokens.\n- [Minimal Try Blocks]: For all try/except clauses, limit the try clause to the absolute minimum amount of code necessary, to avoid masking bugs that would otherwise be caught by the except clause meant for a different line.\n- [Comparing to None and Booleans]: Comparisons to singletons like None should always be done with 'is' or 'is not', never the equality operators. Don't compare boolean values to True or False using ==; just use 'if greeting:' rather than 'if greeting == True:'.\n- [Security Misconfiguration]: Security misconfiguration includes missing security hardening, improperly configured permissions, unnecessary features enabled, default accounts with unchanged passwords, and overly informative error messages that reveal sensitive details to attackers.\n- [Comments]: Comments that contradict the code are worse than no comments. Comments should be complete sentences, with the first word capitalized unless it's a lowercase identifier. Keep comments up-to-date when code changes.",
+    "guideline_retrieved": false,
+    "keyword_match": false
+  },
+  {
+    "topic": "Broken Access Control",
+    "defect": "Flask route returns a record by id with no ownership check",
+    "file_path": "src/api/invoices.py",
+    "review_text": "This is a query by id with no validation, so any value can retrieve any invoice. Scope the lookup to the current user or require ownership.",
+    "retrieved_context": "- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [Server-Side Request Forgery]: SSRF flaws occur when a web application fetches a remote resource without validating the user-supplied URL, allowing an attacker to coerce the application into sending a crafted request to an unexpected destination.\n- [isinstance Over Type Comparison]: Object type comparisons should always use isinstance() instead of comparing types directly, e.g. use 'if isinstance(obj, int):' rather than 'if type(obj) is type(1):'.\n- [startswith and endswith]: Use ''.startswith() and ''.endswith() instead of string slicing to check for prefixes or suffixes, since they are cleaner and less error prone than slicing comparisons.\n- [Identification and Authentication Failures]: Confirmation of a user's identity, authentication, and session management is critical. Failures include permitting weak or well-known passwords, exposing session identifiers in URLs, and not properly invalidating session tokens.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Function and Variable Naming",
+    "defect": "camelCase method and locals inside a class",
+    "file_path": "src/reports/builder.py",
+    "review_text": "Naming here follows camelCase rather than the Pythonic snake_case convention. Rename `ReportBuilder` and all instance methods to lowercase-with-dashes.",
+    "retrieved_context": "- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [Blank Lines]: Surround top-level function and class definitions with two blank lines. Method definitions inside a class are surrounded by a single blank line. Use blank lines in functions, sparingly, to indicate logical sections.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.\n- [Exception Naming]: Because exceptions should be classes, the class naming convention applies. Use the suffix 'Error' on exception names if the exception actually is an error. Derive exceptions from Exception rather than BaseException.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Class Naming",
+    "defect": "snake_case class name",
+    "file_path": "src/pipeline/stages.py",
+    "review_text": "`data_processor` is CapWords notation, which is reserved for class names. Stick with lowercase-with-underscores for functions and modules.",
+    "retrieved_context": "- [Function and Variable Naming]: Function names should be lowercase, with words separated by underscores as necessary to improve readability (snake_case). Variable names follow the same convention as function names.\n- [Class Naming]: Class names should normally use the CapWords (CamelCase) convention. The naming convention for functions may be used instead when the interface is documented and used primarily as a callable.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.\n- [Software and Data Integrity Failures]: Code and infrastructure that does not protect against integrity violations, such as relying on plugins or libraries from untrusted sources, or an insecure CI/CD pipeline that could allow unauthorized access or malicious code injection.",
+    "guideline_retrieved": true,
+    "keyword_match": true
+  },
+  {
+    "topic": "Constants",
+    "defect": "lowercase module-level constants",
+    "file_path": "src/net/limits.py",
+    "review_text": "These constants appear to be module-level rather than class members, so they don't benefit from the retry-related logic refactoring applied elsewhere in this file. Consider converting them into instance attributes of a `NetworkLimits` class and initializing them via the constructor. This would align better with the overall structure of the file and reduce duplication.",
+    "retrieved_context": "- [Minimal Try Blocks]: For all try/except clauses, limit the try clause to the absolute minimum amount of code necessary, to avoid masking bugs that would otherwise be caught by the except clause meant for a different line.\n- [Maximum Line Length]: Limit all lines to a maximum of 79 characters. For flowing long blocks of text with fewer structural restrictions (docstrings or comments), the line length should be limited to 72 characters.\n- [Identification and Authentication Failures]: Confirmation of a user's identity, authentication, and session management is critical. Failures include permitting weak or well-known passwords, exposing session identifiers in URLs, and not properly invalidating session tokens.\n- [Function and Variable Naming]: Function names should be lowercase, with words separated by underscores as necessary to improve readability (snake_case). Variable names follow the same convention as function names.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Exception Handling Specificity",
+    "defect": "bare except inside a retry loop",
+    "file_path": "src/sync/retry.py",
+    "review_text": "This catches everything (`except:`), which masks unrelated failures. Name the specific exception being guarded against, if any, or at least prefer `except Exception:`, since the current form makes it hard to tell whether this is a bug recovery mechanism or an operational error being silently swallowed.",
+    "retrieved_context": "- [Empty Sequence Checks]: For sequences (strings, lists, tuples), use the fact that empty sequences are false. Prefer 'if not seq:' and 'if seq:' over 'if len(seq):' and 'if not len(seq):'.\n- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [Compound Statements]: Compound statements (multiple statements on the same line) are generally discouraged. Avoid putting if/for/while with a small body on the same line.\n- [Minimal Try Blocks]: For all try/except clauses, limit the try clause to the absolute minimum amount of code necessary, to avoid masking bugs that would otherwise be caught by the except clause meant for a different line.\n- [Cryptographic Failures]: Failures related to cryptography (or lack thereof) often lead to exposure of sensitive data. This includes transmitting data in clear text, using old or weak cryptographic algorithms, and using default or weak cryptographic keys.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Context Managers",
+    "defect": "file opened in a loop and never closed",
+    "file_path": "src/reports/writer.py",
+    "review_text": "Open the file with `open(..., \"w\")` rather than `open(..., \"w+\")`. The extra `+` grants exclusive lock ownership from the time the file is created, which you don\u2019t need and hold onto unnecessarily.",
+    "retrieved_context": "- [Empty Sequence Checks]: For sequences (strings, lists, tuples), use the fact that empty sequences are false. Prefer 'if not seq:' and 'if seq:' over 'if len(seq):' and 'if not len(seq):'.\n- [Tabs or Spaces]: Spaces are the preferred indentation method. Tabs should be used solely to remain consistent with code that is already indented with tabs. Python disallows mixing tabs and spaces for indentation.\n- [Names to Avoid]: Never use the characters 'l' (lowercase letter el), 'O' (uppercase letter oh), or 'I' (uppercase letter eye) as single character variable names, since in some fonts these are indistinguishable from the numerals one and zero.\n- [Wildcard Imports]: Wildcard imports (from module import *) should be avoided, as they make it unclear which names are present in the namespace, confusing both readers and many automated tools.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Comparing to None and Booleans",
+    "defect": "!= None instead of is not None",
+    "file_path": "src/cache/lookup.py",
+    "review_text": "Use identity comparison here. `hit != None` is equivalent to `bool(hit)`, which is valid for most uses of `get`, but confusing when the return value is truthy but different from `True`.",
+    "retrieved_context": "- [Constants]: Constants are usually defined on a module level and written in all capital letters with underscores separating words, e.g. MAX_OVERFLOW and TOTAL.\n- [Function and Variable Naming]: Function names should be lowercase, with words separated by underscores as necessary to improve readability (snake_case). Variable names follow the same convention as function names.\n- [startswith and endswith]: Use ''.startswith() and ''.endswith() instead of string slicing to check for prefixes or suffixes, since they are cleaner and less error prone than slicing comparisons.\n- [Comparing to None and Booleans]: Comparisons to singletons like None should always be done with 'is' or 'is not', never the equality operators. Don't compare boolean values to True or False using ==; just use 'if greeting:' rather than 'if greeting == True:'.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.",
+    "guideline_retrieved": true,
+    "keyword_match": true
+  },
+  {
+    "topic": "isinstance Over Type Comparison",
+    "defect": "type() is comparison rather than isinstance",
+    "file_path": "src/parsing/payloads.py",
+    "review_text": "Prefer `isinstance` over comparing `type()` directly - the current form rejects valid subclasses.",
+    "retrieved_context": "- [Indentation]: Use 4 spaces per indentation level. Continuation lines should align wrapped elements either vertically using Python's implicit line joining inside parentheses, brackets and braces, or using a hanging indent.\n- [Constants]: Constants are usually defined on a module level and written in all capital letters with underscores separating words, e.g. MAX_OVERFLOW and TOTAL.\n- [isinstance Over Type Comparison]: Object type comparisons should always use isinstance() instead of comparing types directly, e.g. use 'if isinstance(obj, int):' rather than 'if type(obj) is type(1):'.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.\n- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.",
+    "guideline_retrieved": true,
+    "keyword_match": true
+  },
+  {
+    "topic": "Empty Sequence Checks",
+    "defect": "len(x) > 0 rather than truthiness",
+    "file_path": "src/query/results.py",
+    "review_text": "Use truthiness for the length check - `if rows:` - rather than comparing it to zero.",
+    "retrieved_context": "- [Empty Sequence Checks]: For sequences (strings, lists, tuples), use the fact that empty sequences are false. Prefer 'if not seq:' and 'if seq:' over 'if len(seq):' and 'if not len(seq):'.\n- [Comparing to None and Booleans]: Comparisons to singletons like None should always be done with 'is' or 'is not', never the equality operators. Don't compare boolean values to True or False using ==; just use 'if greeting:' rather than 'if greeting == True:'.\n- [Minimal Try Blocks]: For all try/except clauses, limit the try clause to the absolute minimum amount of code necessary, to avoid masking bugs that would otherwise be caught by the except clause meant for a different line.\n- [Tabs or Spaces]: Spaces are the preferred indentation method. Tabs should be used solely to remain consistent with code that is already indented with tabs. Python disallows mixing tabs and spaces for indentation.\n- [Compound Statements]: Compound statements (multiple statements on the same line) are generally discouraged. Avoid putting if/for/while with a small body on the same line.",
+    "guideline_retrieved": true,
+    "keyword_match": true
+  },
+  {
+    "topic": "startswith and endswith",
+    "defect": "negative slice comparison instead of endswith",
+    "file_path": "src/files/filters.py",
+    "review_text": "This is the wrong way to check file extensions. The suffix test should be:\r\n```\r\nreturn name.endswith(\".txt\")\r\n```\r\nAlso prefer `str.endswith` over comparing a slice - the standard library doesn't do the loop iteration twice over the string.",
+    "retrieved_context": "- [Empty Sequence Checks]: For sequences (strings, lists, tuples), use the fact that empty sequences are false. Prefer 'if not seq:' and 'if seq:' over 'if len(seq):' and 'if not len(seq):'.\n- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.\n- [Consistent Return Statements]: Be consistent in return statements: either all return statements in a function should return an expression, or none of them should, with an explicit return at the end of the function if reachable.\n- [String Quotes]: Single-quoted and double-quoted strings are the same in Python; pick a rule and stick to it. When a string contains one quote character, use the other to avoid backslashes. For triple-quoted strings, always use double quote characters.\n- [Wildcard Imports]: Wildcard imports (from module import *) should be avoided, as they make it unclear which names are present in the namespace, confusing both readers and many automated tools.",
+    "guideline_retrieved": false,
+    "keyword_match": true
+  },
+  {
+    "topic": "Lambda Assignment",
+    "defect": "lambda bound as a class attribute",
+    "file_path": "src/routing/handlers.py",
+    "review_text": "Assigning a lambda to an attribute gives the result object a generic `<lambda>` name, which makes tracebacks harder to read. Change to a `def extract_path(self, request):` implementation.",
+    "retrieved_context": "- [Lambda Assignment]: Always use a def statement instead of an assignment statement that binds a lambda expression directly to an identifier, since the def form gives the resulting function object a proper name for tracebacks.\n- [Class Naming]: Class names should normally use the CapWords (CamelCase) convention. The naming convention for functions may be used instead when the interface is documented and used primarily as a callable.\n- [startswith and endswith]: Use ''.startswith() and ''.endswith() instead of string slicing to check for prefixes or suffixes, since they are cleaner and less error prone than slicing comparisons.\n- [Blank Lines]: Surround top-level function and class definitions with two blank lines. Method definitions inside a class are surrounded by a single blank line. Use blank lines in functions, sparingly, to indicate logical sections.\n- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.",
+    "guideline_retrieved": true,
+    "keyword_match": true
+  },
+  {
+    "topic": "Minimal Try Blocks",
+    "defect": "large try block wrapping unrelated statements",
+    "file_path": "src/jobs/runner.py",
+    "review_text": "A failed JSON decode is turned into `None` rather than a log and retry. Failures become null here make debugging hard - record the error so you can see how many times it has happened and what versions of inputs were involved.",
+    "retrieved_context": "- [Source File Encoding]: Code in the core Python distribution should always use UTF-8, and should not have an encoding declaration.\n- [Function and Variable Naming]: Function names should be lowercase, with words separated by underscores as necessary to improve readability (snake_case). Variable names follow the same convention as function names.\n- [Minimal Try Blocks]: For all try/except clauses, limit the try clause to the absolute minimum amount of code necessary, to avoid masking bugs that would otherwise be caught by the except clause meant for a different line.\n- [Whitespace Pet Peeves]: Avoid extraneous whitespace immediately inside parentheses, brackets, or braces; immediately before a comma, semicolon, or colon; and immediately before the open parenthesis that starts a function call, indexing, or slicing.\n- [Security Misconfiguration]: Security misconfiguration includes missing security hardening, improperly configured permissions, unnecessary features enabled, default accounts with unchanged passwords, and overly informative error messages that reveal sensitive details to attackers.",
+    "guideline_retrieved": true,
+    "keyword_match": false
+  }
+]

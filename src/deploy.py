@@ -90,7 +90,7 @@ class CodeReviewService:
                 "Fine-tuned Qwen2.5-Coder-3B (QLoRA) reviewing Python code diffs, "
                 "grounded in PEP 8 and OWASP Top 10 guidelines via retrieval."
             ),
-            version="2.0",
+            version="2.4",
         )
 
         @web_app.post("/review", response_model=ReviewResponse)
