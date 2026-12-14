@@ -12,6 +12,10 @@ OpenAPI/Swagger docs at /docs - this is the "auto-generated documentation"
 the rubric prefers over hand-written docs. The root route redirects there so
 anyone hitting the bare URL lands somewhere useful.
 
+Two review routes. /review takes a single diff. /review-pr takes a public
+GitHub pull request URL and reviews every changed file, so the deployed
+service can review a PR on its own without the Gradio frontend running.
+
 Serves the v4 adapter: chat-template prompts, guideline-grounded training,
 positives filtered to bug/refactor/performance.
 """
@@ -34,6 +38,7 @@ image = (
         "chromadb",
         "sentence-transformers",
         "fastapi[standard]",
+        "requests",
     )
     .add_local_python_source("src")
 )
@@ -44,10 +49,16 @@ chroma_volume = modal.Volume.from_name("code-review-chroma", create_if_missing=T
 ADAPTER_DIR = "/adapter"
 CHROMA_DIR = "/chroma_db"
 
+MAX_FILES_PER_PR = 10  # cap so a large PR doesn't run for several minutes
+
 
 class ReviewRequest(BaseModel):
     file_path: str
     diff_context: str
+
+
+class PrReviewRequest(BaseModel):
+    pr_url: str
 
 
 class Issue(BaseModel):
@@ -56,6 +67,13 @@ class Issue(BaseModel):
 
 
 class ReviewResponse(BaseModel):
+    file_path: str
+    retrieved_context: str
+    review_text: str
+    structured: dict
+
+
+class PrFileResult(BaseModel):
     file_path: str
     retrieved_context: str
     review_text: str
@@ -84,7 +102,10 @@ class CodeReviewService:
 
     @modal.asgi_app()
     def web(self):
-        from fastapi import FastAPI
+        import re
+
+        import requests
+        from fastapi import FastAPI, HTTPException
         from fastapi.responses import RedirectResponse
 
         from src.pipeline import review_diff
@@ -95,7 +116,7 @@ class CodeReviewService:
                 "Fine-tuned Qwen2.5-Coder-3B (QLoRA) reviewing Python code diffs, "
                 "grounded in PEP 8 and OWASP Top 10 guidelines via retrieval."
             ),
-            version="2.5",
+            version="2.6",
         )
 
         @web_app.get("/", include_in_schema=False)
@@ -105,7 +126,7 @@ class CodeReviewService:
 
         @web_app.post("/review", response_model=ReviewResponse)
         def review(request: ReviewRequest):
-            """Review a code diff and return structured issues, if any."""
+            """Review a single code diff and return structured issues, if any."""
             result = review_diff(
                 self.base_model,
                 self.model,
@@ -116,6 +137,58 @@ class CodeReviewService:
                 request.diff_context,
             )
             return result
+
+        @web_app.post("/review-pr", response_model=list[PrFileResult])
+        def review_pr(request: PrReviewRequest):
+            """
+            Review every changed file in a public GitHub pull request.
+
+            Fetches the PR's changed files through GitHub's REST API and runs
+            each one through the same pipeline as /review. Capped at
+            MAX_FILES_PER_PR so a large PR can't run for several minutes.
+            """
+            match = re.match(
+                r"https?://github\.com/([^/]+)/([^/]+)/pull/(\d+)", request.pr_url.strip()
+            )
+            if not match:
+                raise HTTPException(
+                    status_code=400,
+                    detail="Expected a URL like https://github.com/owner/repo/pull/123",
+                )
+            owner, repo, pr_number = match.groups()
+
+            try:
+                response = requests.get(
+                    f"https://api.github.com/repos/{owner}/{repo}/pulls/{pr_number}/files",
+                    timeout=30,
+                )
+                response.raise_for_status()
+            except requests.RequestException as e:
+                raise HTTPException(status_code=502, detail=f"Could not fetch PR files: {e}")
+
+            results = []
+            for changed in response.json()[:MAX_FILES_PER_PR]:
+                patch = changed.get("patch")
+                if patch is None:
+                    results.append({
+                        "file_path": changed["filename"],
+                        "retrieved_context": "",
+                        "review_text": "Skipped: no text diff available (binary or too large).",
+                        "structured": {"issues": []},
+                    })
+                    continue
+
+                results.append(review_diff(
+                    self.base_model,
+                    self.model,
+                    self.tokenizer,
+                    self.outlines_model,
+                    self.collection,
+                    changed["filename"],
+                    patch,
+                ))
+
+            return results
 
         @web_app.get("/health")
         def health():
