@@ -1,15 +1,19 @@
 """
 Production deployment of the code review pipeline as a Modal web service.
 
-Unlike evaluate.py/inference_test.py (which reload the model fresh per
-invocation), this uses @modal.enter() to load the model, adapter, and
-knowledge base ONCE per container and keep them warm across requests -
-so repeated calls don't pay the ~20s model-loading cost each time.
+Unlike evaluate.py (which reloads the model fresh per invocation), this uses
+@modal.enter() to load the model, adapter, and knowledge base ONCE per
+container and keep them warm across requests - so repeated calls don't pay
+the ~20s model-loading cost each time.
 
 Exposes a real FastAPI app (via @modal.asgi_app) rather than a single
 @modal.fastapi_endpoint route, specifically to get FastAPI's automatic
 OpenAPI/Swagger docs at /docs - this is the "auto-generated documentation"
-the rubric prefers over hand-written docs.
+the rubric prefers over hand-written docs. The root route redirects there so
+anyone hitting the bare URL lands somewhere useful.
+
+Serves the v4 adapter: chat-template prompts, guideline-grounded training,
+positives filtered to bug/refactor/performance.
 """
 
 import modal
@@ -62,7 +66,7 @@ class ReviewResponse(BaseModel):
     gpu="A10G",
     image=image,
     volumes={ADAPTER_DIR: adapter_volume, CHROMA_DIR: chroma_volume},
-    scaledown_window=300,  # keep container warm 5 min after last request
+    scaledown_window=1800,  # 30 min, so the demo and Q&A never hit a cold start
 )
 class CodeReviewService:
     @modal.enter()
@@ -81,6 +85,7 @@ class CodeReviewService:
     @modal.asgi_app()
     def web(self):
         from fastapi import FastAPI
+        from fastapi.responses import RedirectResponse
 
         from src.pipeline import review_diff
 
@@ -90,8 +95,13 @@ class CodeReviewService:
                 "Fine-tuned Qwen2.5-Coder-3B (QLoRA) reviewing Python code diffs, "
                 "grounded in PEP 8 and OWASP Top 10 guidelines via retrieval."
             ),
-            version="2.4",
+            version="2.5",
         )
+
+        @web_app.get("/", include_in_schema=False)
+        def root():
+            """Send anyone hitting the bare URL to the interactive docs."""
+            return RedirectResponse(url="/docs")
 
         @web_app.post("/review", response_model=ReviewResponse)
         def review(request: ReviewRequest):
